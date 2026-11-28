@@ -22,3 +22,29 @@
 .legal-head{background:url('./asset-lotus.svg') no-repeat center bottom;background-size:42px;padding-bottom:30px}
 .owner-preview{background-image:linear-gradient(#07172bea,#07172bf2),url('./asset-interior-landscape.webp');background-position:center;background-size:cover}
 @media(max-width:800px){.gate-new::before,.gate-new::after{width:27%;opacity:.65}.world-hero{background-size:cover,auto 100%,cover}}
+
+/* Gerbang: komposisi mengikuti Master Visual Reference. */
+body:has(.gate-new){background-image:linear-gradient(180deg,#03102424 0%,#03102444 45%,#03102475 100%),url('./temple-derived.png');background-position:center top;background-size:cover;background-attachment:fixed}
+body:has(.gate-new) main{max-width:1600px;padding:0 clamp(14px,4vw,65px) 30px}
+body:has(.gate-new) .top{min-height:48px;padding:7px clamp(14px,4vw,60px);background:#031024c9}
+body:has(.gate-new) .brand{font-size:1rem}
+body:has(.gate-new) .top nav a{font-size:.8rem}
+.gate-new{grid-template-columns:minmax(0,32%) minmax(0,46%) minmax(0,18%);gap:2%;min-height:415px;align-items:center}
+.gate-character{align-self:end}.gate-character>img:first-child{max-height:410px;object-fit:contain;object-position:bottom}
+.gate-character .irsa-separate{width:30%;left:-1%;bottom:16%;max-height:195px;object-fit:contain}
+.irsa-tag{bottom:4%;left:0;border:2px solid #ffd75f;box-shadow:0 0 0 4px #06112a,0 0 12px #f4ac2a;background:#06142aee}
+.gate-center{align-self:center;text-shadow:0 2px 8px #000}
+.gate-center .brand-art{width:min(95%,390px);filter:drop-shadow(0 3px 8px #000)}
+.gate-sub{font-size:clamp(1rem,1.5vw,1.4rem);font-weight:bold}
+.gate-center h2{font-size:clamp(1.2rem,2vw,1.8rem);margin:.65em 0;color:#ffdb6a}
+.gate-center p{font-size:clamp(.72rem,1vw,.92rem)}
+.gate-button{background:#06142e;color:#fff3c3;border:3px double #ffd764;border-radius:4px;box-shadow:0 0 0 2px #a36a16,0 0 18px #ffb524aa;min-width:min(350px,100%);font:bold clamp(1rem,1.7vw,1.4rem) Georgia;padding:14px 24px}
+.gate-button:hover,.gate-button:focus-visible{background:#243755;color:#fff}
+.gate-info{padding:15px;background:linear-gradient(#06142df0,#031024f4);border:3px double #ffd365;box-shadow:0 0 12px #ffd36599;text-align:left}
+.gate-info strong{font-size:1.2rem}.gate-info p{font-size:.84rem;padding-top:12px;margin:12px 0}
+.sponsors-frame{border:3px double #ffcf5d;border-radius:12px;box-shadow:inset 0 0 0 4px #061528,0 0 16px #f4aa3666;margin-top:0;padding:14px clamp(12px,2vw,28px) 20px}
+.title-band{max-width:310px;margin:-6px auto 12px;border:3px double #ffd66a;box-shadow:0 0 12px #efab39;color:#ffe295;font-size:1.35rem}
+.support-row{grid-template-columns:minmax(150px,1.2fr) repeat(5,minmax(0,1fr));gap:8px;margin:6px 0}
+.support-row>*{background:#06142cf2;border-color:#d2a33d;text-align:center;color:#fff1c4;padding:9px 5px}
+.support-row b{font-weight:700}.slot{border:2px double #dcae4b;background:#041229f5;box-shadow:inset 0 0 9px #dba33b33}.slot strong{color:#ffe08b}
+@media(max-width:800px){body:has(.gate-new){background-attachment:scroll}body:has(.gate-new) .top{padding:8px 14px}.gate-new{grid-template-columns:1fr;min-height:0;gap:10px}.gate-center{order:1;padding-top:22px}.gate-character{order:2;width:min(85%,320px);max-width:none}.gate-character>img:first-child{max-height:320px}.gate-info{order:3;width:100%}.gate-info p{margin:8px 0;padding-top:8px}.sponsors-frame{margin-top:14px}.support-row{grid-template-columns:repeat(2,minmax(0,1fr))}.support-row b{grid-column:1/-1}.slots{grid-template-columns:repeat(2,minmax(0,1fr))}}
