@@ -22,6 +22,8 @@ async function raw(path, { method = 'GET', body, headers = {}, file, token } = {
   if (!res.ok) { const e = new Error(res.status === 404 && /\/rpc\/cs_|\/cs_/.test(path) ? 'Layanan konsumen belum dipasang pada server.' : explain(res.status, String(data?.message || data?.error_description || data?.msg || data?.error || 'HTTP ' + res.status))); e.status = res.status; throw e; }
   return data;
 }
+// Hanya media katalog yang memang publik memakai masa tautan ini; berkas privat selalu 60 detik.
+export const PUBLIC_MEDIA_TTL = 600;
 async function fresh() {
   if (!session || Date.now() < session.until - 60000) return;
   if (!session.refresh) return;
@@ -44,16 +46,25 @@ export async function login(email, password) {
   keep(null);
   keep(toSession(await raw('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password } })));
   let member = false;
-  try { member = (await rpc('cs_is_member')) === true; } catch (e) { await logout(); throw e; }
-  if (!member) { await logout(); throw new Error('Akun ini belum terdaftar sebagai akun konsumen, belum diverifikasi, atau dinonaktifkan.'); }
+  try { member = (await rpc('cs_is_member')) === true; } catch (e) { await logout().catch(() => {}); throw e; }
+  if (!member) { await logout().catch(() => {}); throw new Error('Akun ini belum terdaftar sebagai akun konsumen, belum diverifikasi, atau dinonaktifkan.'); }
   await rpc('cs_note_session', { p_action: 'masuk' }).catch(() => {});
 }
+// Lokal hanya mengakhiri sesi perangkat ini; global mengakhiri seluruh sesi akun. 403 = sesi memang sudah berakhir di server.
 export async function logout(everywhere = false) {
+  let unconfirmed = false;
   if (session) {
     await rpc('cs_note_session', { p_action: everywhere ? 'keluar dari semua perangkat' : 'keluar' }).catch(() => {});
-    try { await call('/auth/v1/logout?scope=' + (everywhere ? 'global' : 'local'), { method: 'POST' }); } catch (e) { if (everywhere) { keep(null); throw new Error('Keluar di perangkat ini, tetapi server tidak mengonfirmasi keluar dari semua perangkat.'); } }
+    try { await call('/auth/v1/logout?scope=' + (everywhere ? 'global' : 'local'), { method: 'POST' }); } catch (e) { unconfirmed = e.status !== 403; }
   }
   keep(null);
+  if (unconfirmed) throw new Error(everywhere ? 'Keluar di perangkat ini, tetapi server tidak mengonfirmasi keluar dari semua perangkat.' : 'Keluar di perangkat ini, tetapi server tidak mengonfirmasi sesi sudah diakhiri.');
+}
+// Sesi yang diakhiri dari perangkat lain tetap dijawab 200 kosong oleh REST, jadi tanyakan langsung ke server autentikasi.
+export async function verifySession() {
+  if (!session) return true;
+  try { await call('/auth/v1/user'); return true; }
+  catch (e) { if (e.status === 403) ended(); return !!session; }
 }
 const back = () => encodeURIComponent(location.origin + location.pathname + location.search);
 export const recover = email => raw('/auth/v1/recover?redirect_to=' + back(), { method: 'POST', body: { email } });
@@ -81,5 +92,5 @@ export const upsert = async (t, row, conflict) => one(await call(`/rest/v1/${t}?
 export const update = async (t, id, row) => one(await call(`/rest/v1/${t}?id=eq.${Number(id)}`, { method: 'PATCH', body: row, headers: rep }));
 export const remove = async (t, id) => one(await call(`/rest/v1/${t}?id=eq.${Number(id)}`, { method: 'DELETE', headers: rep }));
 const enc = p => p.split('/').map(encodeURIComponent).join('/');
-export const upload = (bucket, path, file) => call(`/storage/v1/object/${bucket}/${enc(path)}`, { method: 'POST', file, headers: { 'Content-Type': file.type || 'application/octet-stream' } });
-export async function signed(bucket, path) { const d = await call(`/storage/v1/object/sign/${bucket}/${enc(path)}`, { method: 'POST', body: { expiresIn: 600 } }); return base + '/storage/v1' + d.signedURL; }
+export const upload = (bucket, path, file) => call(`/storage/v1/object/${bucket}/${enc(path)}`, { method: 'POST', file, headers: { 'Content-Type': file.type || 'application/octet-stream', 'cache-control': 'no-store' } });
+export async function signed(bucket, path, expiresIn = 60) { const d = await call(`/storage/v1/object/sign/${bucket}/${enc(path)}`, { method: 'POST', body: { expiresIn } }); return base + '/storage/v1' + d.signedURL; }

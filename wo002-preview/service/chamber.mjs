@@ -99,6 +99,7 @@ async function itemsPage(list, redraw) {
 export async function chamberPage(tab, redraw) {
   if (!api.current()) return h('section', { class: 'form-wrap panel' }, h('h1', {}, 'Ruang Pribadi'), h('p', { class: 'notice' }, 'Masuk dengan akun konsumen untuk membuka ruang pribadi.'), go('#/login', 'Masuk', 'button'));
   const found = TABS.find(t => t[0] === tab) || TABS[0];
+  if (!(await api.verifySession())) return h('section', { class: 'form-wrap panel' }, h('h1', {}, 'Ruang Pribadi'), h('p', { class: 'notice' }, api.SESSION_ENDED), go('#/login', 'Masuk', 'button'));
   let body;
   try { body = OFF[found[0]] ? empty(h('b', {}, 'Belum aktif'), h('p', {}, OFF[found[0]])) : await PAGES[found[0]](redraw); }
   catch (e) { body = empty(e.message); }

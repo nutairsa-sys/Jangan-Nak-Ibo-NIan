@@ -366,6 +366,7 @@ export const EXACT = Object.freeze({
   "Belum ada aktivitas.": "No activity yet.",
   "Keluar": "Sign out",
   "Keluar dari semua perangkat": "Sign out on all devices",
+  "Keluar di perangkat ini, tetapi server tidak mengonfirmasi sesi sudah diakhiri.": "Signed out on this device, but the server did not confirm that the session ended.",
   "Sesi saat ini": "Current session",
   "Sesi tersimpan hanya pada tab ini dan berakhir saat tab ditutup.": "The session is kept only in this tab and ends when the tab is closed.",
   "Ganti kata sandi": "Change password",

@@ -81,7 +81,7 @@ export async function gateSponsors(host, stale) {
   if (stale() || !Array.isArray(list) || !list.length) return;
   const node = async s => {
     const kids = [];
-    if (s.logo) { try { kids.push(h('img', { src: await api.signed('mo-media', s.logo), alt: s.name, class: 'sponsor-logo' })); } catch {} }
+    if (s.logo) { try { kids.push(h('img', { src: await api.signed('mo-media', s.logo, api.PUBLIC_MEDIA_TTL), alt: s.name, class: 'sponsor-logo' })); } catch {} }
     kids.push(h('span', { translate: 'no' }, s.name));
     const safe = /^https:\/\//.test(s.website || '');
     return h(safe ? 'a' : 'div', { class: 'sponsor-entry', href: safe ? s.website : null, target: safe ? '_blank' : null, rel: safe ? 'noopener noreferrer sponsored' : null }, kids);

@@ -272,20 +272,28 @@ function loginView() {
   root.replaceChildren(h('div', { class: 'login' }, h('h1', {}, 'NUTAIRSA Master Owner'), h('p', { class: 'dim' }, 'Akses khusus Owner. Tidak ada pendaftaran.'), err ? h('div', { class: 'msg' + (err.error ? ' error' : ''), role: 'alert' }, err.text) : null, api.configured ? fresh : empty('Backend belum dikonfigurasi.')));
 }
 let seq = 0;
+async function leave(everywhere) {
+  try { await api.logout(everywhere); } catch (e) { say(e.message, true); }
+  history.replaceState(null, '', location.pathname + location.search); render();
+}
 async function render() {
   const mine = ++seq;
   if (!api.hasSession()) return loginView();
   const [key0, id, tab] = location.hash.replace(/^#\//, '').split('/'); const key = PAGES[key0] ? key0 : 'overview';
   let content;
   try {
-    if (!(await api.isOwner())) { await api.logout(); say('Akun ini tidak memiliki hak Owner.', true); return loginView(); }
+    if (!(await api.isOwner())) {
+      const alive = await api.verifySession();
+      if (alive) await api.logout().catch(() => {});
+      say(alive ? 'Akun ini tidak memiliki hak Owner.' : api.SESSION_ENDED, true); return loginView();
+    }
     content = key === 'produk' && id ? await productPage(id, tab || 'info') : await PAGES[key]();
   } catch (e) { if (e instanceof api.AuthExpired) { say(e.message, true); return loginView(); } content = [empty('Gagal memuat: ' + e.message)]; }
   if (mine !== seq) return;
   const msg = flash; flash = null;
   root.replaceChildren(h('header', {}, h('strong', {}, 'NUTAIRSA / Master Owner'),
       h('select', { id: 'menuSelect', 'aria-label': 'Menu', value: key, onchange: e => location.hash = '#/' + e.target.value }, MENUS.map(([k, t]) => h('option', { value: k }, t))),
-      h('span', {}, h('small', {}, api.currentEmail() + ' '), h('button', { id: 'logout', onclick: async () => { await api.logout(); location.hash = ''; render(); } }, 'Keluar'))),
+      h('span', {}, h('small', {}, api.currentEmail() + ' '), h('button', { id: 'logout', onclick: () => leave(false) }, 'Keluar'), ' ', h('button', { id: 'logoutAll', onclick: () => leave(true) }, 'Keluar dari semua perangkat'))),
     h('div', { class: 'shell' }, h('nav', { 'aria-label': 'Menu utama' }, MENUS.map(([k, t], i) => h('a', { href: '#/' + k, 'aria-current': k === key ? 'page' : null }, String(i + 1).padStart(2, '0') + ' ' + t))),
       h('main', {}, msg ? h('div', { class: 'msg' + (msg.error ? ' error' : ''), role: msg.error ? 'alert' : 'status' }, msg.text) : null, content)));
 }

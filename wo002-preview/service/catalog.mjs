@@ -11,7 +11,7 @@ export async function mediaNode(m, p) {
   let node;
   try {
     if (m.url) node = h('a', { href: m.url, target: '_blank', rel: 'noopener noreferrer' }, 'Buka video');
-    else { const url = await api.signed('mo-media', m.path);
+    else { const url = await api.signed('mo-media', m.path, api.PUBLIC_MEDIA_TTL);
       node = m.kind === 'image' ? h('img', { src: url, alt: m.caption || p.name, loading: 'lazy' }) : m.kind === 'video' ? h('video', { src: url, controls: true, preload: 'metadata' }) : h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, 'Buka dokumen'); }
   } catch { node = h('span', {}, 'Media tidak dapat dimuat.'); }
   return h('figure', {}, node, label);
