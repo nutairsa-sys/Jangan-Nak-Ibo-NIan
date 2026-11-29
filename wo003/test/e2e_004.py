@@ -247,10 +247,15 @@ try:
         a.evaluate("s=>{const x=JSON.parse(sessionStorage.getItem('cs-session'));x.until=0;sessionStorage.setItem('cs-session',JSON.stringify(x))}", None); old = a.evaluate("JSON.parse(sessionStorage.getItem('cs-session')).token"); a.reload(); expect(a.locator('.svc-chamber, .svc-desk').first).to_be_visible(); to(a, '#/chamber/profil', '#profile')
         assert a.evaluate("JSON.parse(sessionStorage.getItem('cs-session')).token") != old
     check('sesi diperbarui dengan refresh token', t_expiry)
+    def t_ended():
+        a3 = page(); login(a3, 'a@uji.test'); expect(a3.locator('.svc-chamber')).to_be_visible()
+        a3.evaluate("()=>{const x=JSON.parse(sessionStorage.getItem('cs-session'));x.until=0;x.refresh='tidak-berlaku';sessionStorage.setItem('cs-session',JSON.stringify(x))}"); a3.reload()
+        expect(a3.locator('#login')).to_be_visible(); see(a3, '#app', 'Sesi berakhir'); assert a3.url.endswith('#/login') and 'permission denied' not in a3.locator('#app').inner_text(); a3.close()
+    check('sesi kedaluwarsa ditolak server: kembali ke halaman masuk dengan penjelasan', t_ended)
     def t_logout():
         a2 = page(); login(a2, 'a@uji.test'); expect(a2.locator('.svc-chamber')).to_be_visible()
         to(a, '#/chamber/keamanan', '.svc-chamber'); a.get_by_role('button', name='Keluar dari semua perangkat').click(); expect(a.locator('#login')).to_be_visible(); assert a.evaluate("sessionStorage.getItem('cs-session')") is None
-        to(a2, '#/chamber/keranjang', '.svc-chamber, .form-wrap'); see(a2, '#app', 'Sesi berakhir'); a2.reload(); see(a2, '#app', 'Masuk dengan akun konsumen')
+        to(a2, '#/chamber/keranjang', '.svc-chamber, .form-wrap'); expect(a2.locator('#login')).to_be_visible(); see(a2, '#app', 'Sesi berakhir'); assert a2.evaluate("sessionStorage.getItem('cs-session')") is None; a2.evaluate("location.hash='#/chamber'"); see(a2, '#app', 'Masuk dengan akun konsumen')
     check('logout & keluar dari semua perangkat mematikan sesi lain', t_logout)
     def t_disable():
         login(b, 'b@uji.test'); expect(b.locator('.svc-chamber')).to_be_visible(); own.set_viewport_size({'width': 1366, 'height': 900}); o_go('#/administration', '#form-member'); o_clear(); own.locator('tr').filter(has_text='b@uji.test').get_by_role('button', name='Nonaktifkan').click(); o_wait()

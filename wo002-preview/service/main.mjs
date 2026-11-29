@@ -50,5 +50,7 @@ async function show({ keepScroll } = {}) {
 }
 addEventListener('hashchange', () => show());
 addEventListener('cs-session', nav);
+// Sesi ditolak server saat membuka halaman pribadi: kembali ke halaman masuk dengan penjelasan.
+addEventListener('cs-expired', () => { if (/^#\/(chamber|reset|permintaan|module\/41)/.test(location.hash)) { flash(api.SESSION_ENDED, true); location.hash = '#/login'; } });
 const link = await api.consumeEmailLink();
 if (link) { if (link.error) flash(link.error, true); dispatchEvent(new HashChangeEvent('hashchange')); } else show();

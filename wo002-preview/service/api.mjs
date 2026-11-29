@@ -28,10 +28,14 @@ async function fresh() {
   try { keep(toSession(await raw('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: session.refresh } }))); }
   catch (e) { if (e.status >= 400 && e.status < 500) keep(null); }
 }
+export const SESSION_ENDED = 'Sesi berakhir. Silakan masuk lagi.';
+const ended = () => { keep(null); dispatchEvent(new Event('cs-expired')); return Object.assign(new Error(SESSION_ENDED), { status: 401 }); };
 async function call(path, opt = {}) {
+  const had = !!session;
   await fresh();
+  if (had && !session) throw ended();   // penyegaran ditolak server: jangan lanjutkan permintaan tanpa sesi
   try { return await raw(path, { ...opt, token: session?.token }); }
-  catch (e) { if (e.status === 401 && session) { keep(null); e.message = 'Sesi berakhir. Silakan masuk lagi.'; } throw e; }
+  catch (e) { if (e.status === 401 && session) throw ended(); throw e; }
 }
 export const rpc = (fn, args = {}) => call('/rest/v1/rpc/' + fn, { method: 'POST', body: args });
 export const rpcPublic = (fn, args = {}) => raw('/rest/v1/rpc/' + fn, { method: 'POST', body: args });

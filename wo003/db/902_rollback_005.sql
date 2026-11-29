@@ -21,6 +21,6 @@ do $$ declare p text := 'truncate, references, trigger'; begin
     execute format('grant %s on public.products, public.user_roles to anon', p);
   end if;
   if to_regprocedure('public.jni_audit_row_change()') is not null then
-    grant execute on function public.jni_audit_row_change() to public, anon, authenticated; end if;
+    grant execute on function public.jni_audit_row_change() to public; end if;   -- keadaan asli: ACL bawaan (PUBLIC)
 end $$;
 commit;
