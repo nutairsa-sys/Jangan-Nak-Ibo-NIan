@@ -86,12 +86,12 @@ try:
         tab('lisensi', '#form-mo_licenses'); fill('mo_licenses', 'name', 'Lisensi Uji'); submit('mo_licenses')
     check('04 edit informasi, harga, HPP/margin, supplier, spesifikasi, variasi, lisensi', t_edit)
     def t_media():
-        tab('media', '#form-media'); form('media').locator('[name=file]').set_input_files(png); fill('media', 'caption', 'Gambar uji'); tick('media', 'is_public'); submit('media')
+        tab('media', '#form-media'); form('media').locator('[name=file]').set_input_files(png); pick('media', 'nature', 'Konsep desain (render)'); fill('media', 'caption', 'Gambar uji'); tick('media', 'is_public'); submit('media')
         expect(own.locator('td img.thumb')).to_have_count(1); own.wait_for_function("document.querySelector('td img.thumb').naturalWidth>0")
-        fill('video', 'url', 'https://example.com/video-uji'); submit('video'); expect(own.locator('main tbody tr')).to_have_count(2)
+        fill('video', 'url', 'https://example.com/video-uji'); pick('video', 'nature', 'Simulasi'); submit('video'); expect(own.locator('main tbody tr')).to_have_count(2)
         own.locator('main tbody tr').nth(1).get_by_role('button', name='Tampilkan').click(); expect(own.locator('main tbody tr').nth(1)).to_contain_text('Sembunyikan')
-        form('media').locator('[name=file]').set_input_files(png); submit('media'); own.locator('main tbody tr').filter(has=own.locator('img')).last.get_by_role('button', name='Hapus').click(); expect(own.locator('main .msg')).to_contain_text('dihapus'); expect(own.locator('main tbody tr')).to_have_count(2)
-        form('media').locator('[name=file]').set_input_files(xlsx); form('media').locator('button[type=submit]').click(); expect(own.get_by_role('alert')).to_contain_text('tidak diizinkan')
+        form('media').locator('[name=file]').set_input_files(png); pick('media', 'nature', 'Simulasi'); submit('media'); own.locator('main tbody tr').filter(has=own.locator('img')).last.get_by_role('button', name='Hapus').click(); expect(own.locator('main .msg')).to_contain_text('dihapus'); expect(own.locator('main tbody tr')).to_have_count(2)
+        form('media').locator('[name=file]').set_input_files(xlsx); pick('media', 'nature', 'Simulasi'); form('media').locator('button[type=submit]').click(); expect(own.get_by_role('alert')).to_contain_text('tidak diizinkan')
     check('05 kelola media: unggah gambar, tautan video, tampil/sembunyi, hapus, tolak jenis lain', t_media)
     def t_master():
         tab('parameter', 'main .empty'); tab('master', '#form-master'); form('master').locator('[name=file]').set_input_files(xlsx); fill('master', 'version', 'v-uji'); submit('master'); expect(own.locator('main tbody tr')).to_have_count(1)

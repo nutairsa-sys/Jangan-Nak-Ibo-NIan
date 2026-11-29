@@ -4,6 +4,8 @@ const MENUS = [['overview','Overview'],['produk','Master Produk'],['resources','
 const STATUS = ['draft','development','review','approved','published','archived'];
 const NEXT = { draft:['development','archived'], development:['review','draft','archived'], review:['approved','development','archived'], approved:['published','review','archived'], published:['approved','archived'], archived:['draft'] };
 const TIERS = ['Diamond Sponsor','Platinum Sponsor','Gold Sponsor','Silver Sponsor','Bronze Sponsor','Official Partner','Supporter'];
+const AVAIL = { coming_soon:'Coming Soon', tersedia:'Tersedia', pre_order:'Pre-order', tidak_tersedia:'Tidak tersedia' };
+const NATURE = { foto_nyata:'Dokumentasi produk nyata', render_konsep:'Konsep desain (render)', simulasi:'Simulasi', dokumen:'Dokumen pendukung' };
 const label = s => s[0].toUpperCase() + s.slice(1);
 const money = n => n === null || n === undefined || n === '' ? '—' : 'Rp' + Number(n).toLocaleString('id-ID');
 function h(tag, attrs = {}, ...kids) {
@@ -28,6 +30,7 @@ function form(fields, submitText, onSubmit, values = {}, id) {
     if (type === 'select') input = h('select', { name, required }, h('option', { value: '' }, '— pilih —'), options.map(([val, t]) => h('option', { value: val }, t)));
     else if (type === 'area') input = h('textarea', { name, required });
     else if (type === 'check') input = h('input', { name, type: 'checkbox', checked: !!v });
+    else if (type === 'signed') input = h('input', { name, type: 'number', required, step: 'any' });
     else input = h('input', { name, type, required, step: type === 'number' ? 'any' : null, min: type === 'number' ? '0' : null, accept: type === 'file' ? options : null });
     if (type !== 'check' && type !== 'file' && v !== null && v !== undefined) input.value = v;
     return h('label', { class: type === 'area' ? 'wide' : type === 'check' ? 'check' : null }, type === 'check' ? [input, text] : [h('span', {}, text + (required ? ' *' : '')), input]);
@@ -36,7 +39,7 @@ function form(fields, submitText, onSubmit, values = {}, id) {
   return h('form', { class: 'grid', id, onsubmit: e => {
     e.preventDefault(); btn.disabled = true; const out = {}; const el = e.currentTarget.elements;
     for (const [name, , type = 'text', ] of fields) { const t = type.replace('*', ''), i = el.namedItem(name);
-      out[name] = t === 'check' ? i.checked : t === 'file' ? i.files[0] || null : i.value.trim() === '' ? (['number','date','url','select'].includes(t) ? null : '') : t === 'number' ? Number(i.value) : i.value.trim(); }
+      out[name] = t === 'check' ? i.checked : t === 'file' ? i.files[0] || null : i.value.trim() === '' ? (['number','signed','date','url','select'].includes(t) ? null : '') : t === 'number' || t === 'signed' ? Number(i.value) : i.value.trim(); }
     run(() => onSubmit(out), 'Tersimpan.');
   } }, els, h('div', {}, btn));
 }
@@ -62,10 +65,11 @@ async function withUpload(bucket, folder, file, save) {
 async function mediaView(m) {
   if (m.url) return h('a', { href: m.url, target: '_blank', rel: 'noopener noreferrer' }, 'Tautan video');
   const url = await api.signed('mo-media', m.storage_path);
+  if (m.kind === 'document') return h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, 'Dokumen PDF');
   return m.kind === 'image' ? h('img', { class: 'thumb', src: url, alt: m.caption || 'Gambar produk' }) : h('video', { class: 'thumb', src: url, controls: true });
 }
 
-const TABS = [['info','Informasi'],['harga','Harga & HPP'],['spek','Spesifikasi'],['variasi','Variasi'],['media','Media'],['master','Master'],['parameter','Parameter'],['lisensi','Lisensi'],['preview','Preview'],['status','Status']];
+const TABS = [['info','Informasi'],['harga','Harga & HPP'],['spek','Spesifikasi'],['variasi','Variasi'],['media','Media'],['master','Master'],['parameter','Parameter'],['lisensi','Lisensi'],['buku','Buku'],['preview','Preview'],['status','Status']];
 async function productPage(id, tab) {
   const [p] = await api.list('mo_products', { id }); if (!p) return [empty('Produk tidak ditemukan.')];
   const pid = { product_id: p.id }; let body;
@@ -83,13 +87,13 @@ async function productPage(id, tab) {
   else if (tab === 'lisensi') body = await crud({ table: 'mo_licenses', title: 'Ketentuan lisensi', filter: pid, fixed: pid, fields: [['name','Nama lisensi','text*'],['terms','Ketentuan','area']], columns: [['Nama', r => r.name], ['Ketentuan', r => r.terms]] });
   else if (tab === 'media') {
     const rows = await api.list('mo_media', pid, 'sort.asc'), views = await Promise.all(rows.map(m => mediaView(m).catch(e => h('small', {}, e.message))));
-    body = h('div', {}, h('h2', {}, 'Unggah gambar / video'), form([['file','Berkas (gambar atau video)','file*','image/png,image/jpeg,image/webp,video/mp4,video/webm'],['caption','Keterangan'],['is_public','Tampilkan ke publik saat produk Published','check']], 'Unggah', async v => {
-        const kind = v.file.type.startsWith('video/') ? 'video' : 'image';
-        if (!/^(image\/(png|jpeg|webp)|video\/(mp4|webm))$/.test(v.file.type)) throw new Error('Jenis berkas tidak diizinkan.');
-        await withUpload('mo-media', 'produk/' + p.id, v.file, path => api.insert('mo_media', { ...pid, kind, storage_path: path, caption: v.caption, is_public: v.is_public }));
+    body = h('div', {}, h('h2', {}, 'Unggah gambar / video / dokumen'), form([['file','Berkas (gambar, video, atau PDF)','file*','image/png,image/jpeg,image/webp,video/mp4,video/webm,application/pdf'],['nature','Jenis media','select*', Object.entries(NATURE)],['caption','Keterangan'],['is_public','Tampilkan ke publik saat produk Published','check']], 'Unggah', async v => {
+        const kind = v.file.type.startsWith('video/') ? 'video' : v.file.type === 'application/pdf' ? 'document' : 'image';
+        if (!/^(image\/(png|jpeg|webp)|video\/(mp4|webm)|application\/pdf)$/.test(v.file.type)) throw new Error('Jenis berkas tidak diizinkan.');
+        await withUpload('mo-media', 'produk/' + p.id, v.file, path => api.insert('mo_media', { ...pid, kind, nature: v.nature, storage_path: path, caption: v.caption, is_public: v.is_public }));
       }, {}, 'form-media'),
-      h('h2', {}, 'Tautan video'), form([['url','URL video (https)','url*'],['caption','Keterangan'],['is_public','Tampilkan ke publik','check']], 'Tambah tautan', v => api.insert('mo_media', { ...pid, ...v, kind: 'video' }), {}, 'form-video'),
-      h('h2', {}, 'Daftar media'), table(['Media','Keterangan','Publik','Aksi'], rows.map((m, i) => [views[i], m.caption, m.is_public ? 'Ya' : 'Tidak', h('span', {},
+      h('h2', {}, 'Tautan video'), form([['url','URL video (https)','url*'],['nature','Jenis media','select*', Object.entries(NATURE)],['caption','Keterangan'],['is_public','Tampilkan ke publik','check']], 'Tambah tautan', v => api.insert('mo_media', { ...pid, ...v, kind: 'video' }), {}, 'form-video'),
+      h('h2', {}, 'Daftar media'), table(['Media','Jenis','Keterangan','Publik','Aksi'], rows.map((m, i) => [views[i], h('select', { 'aria-label': 'Jenis media', value: m.nature || '', onchange: e => run(() => api.update('mo_media', { id: m.id }, { nature: e.target.value || null }), 'Jenis media diperbarui.') }, h('option', { value: '' }, 'Belum ditandai'), Object.entries(NATURE).map(([k, t]) => h('option', { value: k }, t))), m.caption, m.is_public ? 'Ya' : 'Tidak', h('span', {},
         h('button', { onclick: () => run(() => api.update('mo_media', { id: m.id }, { is_public: !m.is_public }), 'Media diperbarui.') }, m.is_public ? 'Sembunyikan' : 'Tampilkan'), ' ',
         h('button', { class: 'danger', onclick: () => confirm('Hapus media ini permanen?') && run(async () => { await api.remove('mo_media', m.id); if (m.storage_path) await api.dropFile('mo-media', m.storage_path); }, 'Media dihapus.') }, 'Hapus'))])));
   } else if (tab === 'master') {
@@ -101,9 +105,14 @@ async function productPage(id, tab) {
       }, {}, 'form-master'),
       table(['File','Versi','SHA-256','Aksi'], rows.map(r => [r.file_name, r.version, h('small', {}, r.sha256.slice(0, 16) + '…'), h('button', { onclick: () => run(async () => { const a = h('a', { href: await api.signed('mo-masters', r.storage_path), download: r.file_name, rel: 'noopener' }); document.body.append(a); a.click(); a.remove(); }) }, 'Unduh')])));
   } else if (tab === 'parameter') {
-    const masters = await api.list('mo_masters', pid);
-    body = masters.length ? await crud({ table: 'mo_parameters', title: 'Parameter konfigurasi', filter: pid, fixed: pid, fields: [['master_id','Master sumber','select*', masters.map(m => [m.id, `${m.file_name} (${m.version})`])],['source_ref','Rujukan sel / named range','text*'],['label','Label','text*'],['input_type','Jenis isian','select*', [['number','Angka'],['text','Teks'],['select','Dropdown']]],['options','Opsi dropdown (salin dari master, pisahkan ;)'],['unit','Satuan']], columns: [['Label', r => r.label], ['Rujukan', r => r.source_ref], ['Jenis', r => r.input_type]] })
+    const masters = await api.list('mo_masters', pid), others = await api.list('mo_parameters', pid);
+    body = masters.length ? await crud({ table: 'mo_parameters', title: 'Parameter konfigurasi', filter: pid, fixed: pid, defaults: { is_required: true, sort: 0 }, fields: [['master_id','Master sumber','select*', masters.map(m => [m.id, `${m.file_name} (${m.version})`])],['source_ref','Rujukan sel / named range','text*'],['label','Label','text*'],['input_type','Jenis isian','select*', [['number','Angka'],['text','Teks'],['select','Dropdown']]],['options','Opsi dropdown (salin dari master, pisahkan ;)'],['unit','Satuan'],['min_value','Batas minimum (angka, dari master)','signed'],['max_value','Batas maksimum (angka, dari master)','signed'],['is_required','Wajib diisi','check'],['depends_on','Hanya tampil bila parameter','select', others.filter(x => x.depends_on === null).map(x => [x.id, x.label])],['depends_value','… bernilai'],['sort','Urutan','number*']], columns: [['Label', r => r.label], ['Rujukan', r => r.source_ref], ['Jenis', r => r.input_type], ['Batas', r => `${r.min_value ?? '…'} – ${r.max_value ?? '…'}`], ['Bergantung', r => r.depends_on ? `${others.find(x => x.id === r.depends_on)?.label} = ${r.depends_value}` : '—']] })
       : empty('Parameter hanya dapat dibuat setelah file master resmi produk ini diunggah.');
+  } else if (tab === 'buku') {
+    const [[b], authors, pubs] = await Promise.all([api.list('mo_books', pid, 'product_id.asc'), api.list('mo_authors'), api.list('mo_publishers')]);
+    body = h('div', {}, h('h2', {}, 'Data buku (Bookstore)'), h('p', { class: 'dim' }, 'Pembagian tetap: 95% pemilik / 5% NUTAIRSA. Transaksi belum aktif sampai biaya pembayaran, pajak, dan distribusi ditetapkan.'),
+      authors.length ? form([['author_id','Penulis','select*', authors.map(a => [a.id, a.name])],['publisher_id','Penerbit','select', pubs.map(a => [a.id, a.name])],['isbn','ISBN'],['distribution_rights','Hak distribusi (privat)','area']], 'Simpan data buku', v => api.upsert('mo_books', { ...v, product_id: p.id }, 'product_id'), b || {}, 'form-book') : empty('Tambahkan penulis di Master Resources terlebih dahulu.'),
+      b ? h('button', { class: 'danger', onclick: () => confirm('Lepas data buku dari produk ini?') && run(() => api.removeWhere('mo_books', pid), 'Data buku dilepas.') }, 'Lepas dari Bookstore') : null);
   } else if (tab === 'preview') {
     const [specs, variants, media, divs] = await Promise.all([api.list('mo_specs', pid, 'sort.asc'), api.list('mo_variants', pid), api.list('mo_media', { ...pid, is_public: true }, 'sort.asc'), api.list('mo_divisions')]);
     const views = await Promise.all(media.map(mediaView));
@@ -118,9 +127,53 @@ async function productPage(id, tab) {
 }
 const card = (t, v) => h('div', { class: 'card' }, h('small', {}, t), h('b', {}, String(v)));
 const clean = v => ({ ...v, code: v.code || null });
-const productFields = (divs, cats) => [['name','Nama produk','text*'],['slug','Slug (huruf kecil-angka-tanda hubung)','text*'],['code','Kode produk','text'],['division_id','Divisi layanan','select', divs.map(d => [d.id, d.name])],['category_id','Kategori','select', cats.map(c => [c.id, `${c.name} (${c.catalog})`])],['summary','Ringkasan'],['description','Deskripsi','area'],['is_test','Data uji (jangan tampil sebagai produk sungguhan)','check']];
+const productFields = (divs, cats) => [['name','Nama produk','text*'],['slug','Slug (huruf kecil-angka-tanda hubung)','text*'],['code','Kode produk','text'],['division_id','Divisi layanan','select', divs.map(d => [d.id, d.name])],['category_id','Kategori','select', cats.map(c => [c.id, `${c.name} (${c.catalog})`])],['summary','Ringkasan'],['description','Deskripsi','area'],['availability','Ketersediaan','select*', Object.entries(AVAIL)],['benefits','Kelebihan','area'],['drawbacks','Kekurangan','area'],['usage_terms','Ketentuan penggunaan','area'],['limitations','Batas penggunaan','area'],['extra_costs','Biaya tambahan','area'],['is_test','Data uji (jangan tampil sebagai produk sungguhan)','check']];
 const notBuilt = (name, why) => [h('h1', {}, name), empty('Belum dibangun. ' + why)];
 let search = '', statusFilter = '';
+const OFFER = { submitted:'Submitted', under_review:'Under Review', counter_offer:'Counter Offer', accepted:'Accepted', rejected:'Rejected', expired:'Expired' };
+const OFFER_NEXT = { submitted:['under_review','rejected','expired'], under_review:['counter_offer','accepted','rejected','expired'], counter_offer:['rejected','expired'], accepted:[], rejected:[], expired:[] };
+const REQ = { diterima:'Diterima', ditinjau:'Ditinjau', penawaran:'Penawaran terkirim', disetujui:'Disetujui konsumen', ditolak:'Ditolak', dikerjakan:'Dikerjakan', selesai:'Selesai' };
+const REQ_NEXT = { diterima:['ditinjau','ditolak'], ditinjau:['penawaran','ditolak'], penawaran:['ditinjau','ditolak'], disetujui:['dikerjakan','ditolak'], dikerjakan:['selesai'], selesai:[], ditolak:[] };
+const AGENTS = ['Rania','Claudia','Sonia','Olive','Tera','Astrid'];
+const at = s => new Date(s).toLocaleString('id-ID', { dateStyle:'medium', timeStyle:'short' });
+async function serviceQueues() {
+  let offers, requests, members, files;
+  try { [offers, requests, members, files] = await Promise.all([api.list('cs_offers', null, 'id.desc'), api.list('cs_requests', null, 'id.desc'), api.rpc('cs_member_list'), api.list('cs_request_files')]); }
+  catch (e) { return [h('h2', {}, 'Antrean layanan konsumen'), empty('Layanan konsumen belum dipasang pada server (' + e.message + ')')]; }
+  const who = id => { const m = members.find(x => x.user_id === id); return m ? [m.name || m.email, h('br'), h('small', {}, m.email + (m.allow_contact ? ' · boleh dihubungi' : ' · belum mengizinkan dihubungi'))] : '—'; };
+  const move = (next, names, apply) => next.map(s => h('button', { 'data-to': s, onclick: () => confirm(`Ubah status menjadi ${names[s]}?`) && apply(s) }, names[s]));
+  const offerCard = o => {
+    const note = h('textarea', { 'aria-label': 'Catatan untuk konsumen' }); note.value = o.owner_note;
+    const price = h('input', { type: 'number', min: 0, step: 'any', 'aria-label': 'Harga balasan', placeholder: 'Harga balasan (Rp)', value: o.counter_price }), until = h('input', { type: 'date', 'aria-label': 'Berlaku sampai', value: o.valid_until });
+    const open = ['submitted','under_review'].includes(o.status);
+    return h('article', { class: 'card', 'data-offer': o.id }, h('h3', {}, `#${o.id} · ${o.title} `, badge(o.status)), h('p', {}, who(o.user_id)), h('p', {}, `Harga tercatat ${money(o.snapshot.price)} × ${o.qty} · usulan konsumen ${money(o.proposed_price)} · versi data ${o.snapshot.revision ?? '—'}`), o.message ? h('p', {}, o.message) : null,
+      h('small', {}, at(o.created_at)), open ? [price, until, note] : o.owner_note ? h('p', {}, 'Catatan: ' + o.owner_note) : null,
+      h('div', {}, move(OFFER_NEXT[o.status], OFFER, s => run(() => api.update('cs_offers', { id: o.id }, { status: s, ...(open ? { owner_note: note.value.trim(), counter_price: price.value === '' ? null : Number(price.value), valid_until: until.value || null } : {}) }), 'Penawaran diperbarui.'))));
+  };
+  const requestCard = r => {
+    const draft = r.status === 'ditinjau';
+    const handler = h('select', { 'aria-label': 'Penanggung jawab', value: r.handler, onchange: e => run(() => api.update('cs_requests', { id: r.id }, { handler: e.target.value }), 'Penanggung jawab diperbarui.') }, h('option', { value: '' }, 'Antrean pengelola'), AGENTS.map(a => h('option', { value: a }, a)));
+    const scope = h('textarea', { 'aria-label': 'Lingkup penawaran', placeholder: 'Lingkup pekerjaan yang ditawarkan' }); scope.value = r.quote_scope;
+    const price = h('input', { type: 'number', min: 0, step: 'any', 'aria-label': 'Biaya penawaran', placeholder: 'Biaya (Rp)', value: r.quote_price });
+    const mine = files.filter(f => f.request_id === r.id);
+    return h('article', { class: 'card', 'data-request': r.id }, h('h3', {}, `Permintaan #${r.id} `, h('span', { class: 'badge' }, REQ[r.status])), h('p', {}, who(r.user_id)), h('p', {}, r.need), r.scope ? h('p', {}, 'Lingkup diminta: ' + r.scope) : null, h('p', {}, `Anggaran: ${money(r.budget)} · ${at(r.created_at)}`),
+      r.history.length ? h('details', {}, h('summary', {}, 'Riwayat konsultasi yang dibagikan (dicatat dari perangkat konsumen; bukan bukti penawaran resmi)'), r.history.map(x => h('p', {}, `${x.store}: ${x.question} → ${x.answer}`))) : null,
+      mine.map(f => h('button', { onclick: () => run(async () => { const a = h('a', { href: await api.signed('cs-docs', f.storage_path), target: '_blank', rel: 'noopener' }); document.body.append(a); a.click(); a.remove(); }) }, 'Dokumen: ' + f.file_name)),
+      h('label', {}, h('span', {}, 'Penanggung jawab (penetapan manual; agen belum terhubung)'), handler), draft ? [scope, price] : r.quote_price != null ? h('p', {}, `Penawaran: ${money(r.quote_price)} · ${r.quote_scope}`) : null, r.approved_at ? h('p', {}, 'Disetujui konsumen ' + at(r.approved_at)) : null,
+      h('div', {}, move(REQ_NEXT[r.status], REQ, s => run(() => api.update('cs_requests', { id: r.id }, { status: s, ...(draft ? { quote_scope: scope.value.trim(), quote_price: price.value === '' ? null : Number(price.value) } : {}) }), 'Permintaan diperbarui.'))));
+  };
+  return [h('h2', {}, 'Permintaan penawaran'), h('p', { class: 'dim' }, 'Tidak ada diskon otomatis. Batas kewenangan diskon dan margin minimum belum ditetapkan Founder. Konsumen Jambi diarahkan ke kantor pusat setelah informasi kantor resmi tersedia.'),
+    offers.length ? h('div', { id: 'offers' }, offers.map(offerCard)) : empty('Belum ada permintaan penawaran.'),
+    h('h2', {}, 'Layanan khusus'), requests.length ? h('div', { id: 'requests' }, requests.map(requestCard)) : empty('Belum ada permintaan layanan khusus.')];
+}
+async function memberSection() {
+  let rows;
+  try { rows = await api.rpc('cs_member_list'); } catch (e) { return [h('h2', {}, 'Akun konsumen'), empty('Layanan konsumen belum dipasang pada server (' + e.message + ')')]; }
+  const set = (email, active) => api.rpc('cs_register_member', { p_email: email, p_active: active });
+  return [h('h2', {}, 'Akun konsumen (pendaftaran internal)'), h('p', { class: 'dim' }, 'Buat dulu pengguna di Supabase Authentication, lalu daftarkan emailnya di sini. Akun yang belum verifikasi email tetap tertutup.'),
+    form([['email','Email akun','email*']], 'Daftarkan konsumen', v => set(v.email, true), {}, 'form-member'),
+    table(['Email','Nama','Verifikasi','Status','Aksi'], rows.map(m => [m.email, m.name || '—', m.confirmed ? 'Terverifikasi' : 'Belum', m.active ? 'Aktif' : 'Nonaktif', h('button', { onclick: () => run(() => set(m.email, !m.active), 'Status akun diperbarui.') }, m.active ? 'Nonaktifkan' : 'Aktifkan')]))];
+}
 const PAGES = {
   async overview() {
     const [prods, spons] = await Promise.all([api.list('mo_products'), api.list('mo_sponsors')]);
@@ -133,7 +186,7 @@ const PAGES = {
     const listBox = h('div', {});
     const draw = () => listBox.replaceChildren(table(['Produk','Divisi','Status','Harga jual','Aksi'], prods.filter(p => (!statusFilter || p.status === statusFilter) && (p.name + ' ' + (p.code || '')).toLowerCase().includes(search.toLowerCase())).map(p => [h('div', {}, h('a', { href: `#/produk/${p.id}/info` }, p.name), p.is_test ? h('small', {}, ' · data uji') : null), divs.find(d => d.id === p.division_id)?.name || '—', badge(p.status), money(p.sell_price), h('a', { href: `#/produk/${p.id}/preview` }, 'Preview')])));
     draw();
-    return [h('h1', {}, 'Master Produk'), h('h2', {}, 'Tambah produk (status awal Draft)'), form(productFields(divs, cats), 'Buat produk', async v => { const p = await api.insert('mo_products', clean(v)); location.hash = `#/produk/${p.id}/info`; }, {}, 'form-product'),
+    return [h('h1', {}, 'Master Produk'), h('h2', {}, 'Tambah produk (status awal Draft)'), form(productFields(divs, cats), 'Buat produk', async v => { const p = await api.insert('mo_products', clean(v)); location.hash = `#/produk/${p.id}/info`; }, { availability: 'coming_soon' }, 'form-product'),
       h('h2', {}, 'Daftar produk'), h('input', { type: 'search', placeholder: 'Cari nama atau kode', 'aria-label': 'Cari produk', value: search, oninput: e => { search = e.target.value; draw(); } }), ' ',
       h('select', { 'aria-label': 'Saring status', value: statusFilter, onchange: e => { statusFilter = e.target.value; draw(); } }, h('option', { value: '' }, 'Semua status'), STATUS.map(s => h('option', { value: s }, label(s)))), listBox];
   },
@@ -142,7 +195,9 @@ const PAGES = {
     return [h('h1', {}, 'Master Resources'),
       await crud({ table: 'mo_suppliers', title: 'Supplier', canDelete: false, defaults: { is_active: true }, fields: [['name','Nama','text*'],['contact','Kontak'],['phone','Telepon'],['region','Wilayah'],['notes','Catatan','area'],['is_active','Aktif','check']], columns: [['Nama', r => r.name], ['Kontak', r => [r.contact, r.phone].filter(Boolean).join(' · ')], ['Wilayah', r => r.region || ''], ['Aktif', r => r.is_active ? 'Ya' : 'Tidak']] }),
       await crud({ table: 'mo_categories', title: 'Kategori (layanan dan katalog fabrikasi dipisahkan)', canDelete: false, defaults: { is_active: true }, fields: [['catalog','Katalog','select*', [['layanan','Layanan'],['fabrikasi','Fabrikasi']]],['division_id','Divisi','select', divs.map(d => [d.id, d.name])],['name','Nama kategori','text*'],['is_active','Aktif','check']], columns: [['Katalog', r => r.catalog], ['Nama', r => r.name], ['Divisi', r => divs.find(d => d.id === r.division_id)?.name || '—'], ['Aktif', r => r.is_active ? 'Ya' : 'Tidak']] }),
-      await crud({ table: 'mo_divisions', title: 'Divisi layanan (19 registry + tambahan)', canDelete: false, defaults: { is_active: true, sort: 0 }, fields: [['code','Kode','text*'],['name','Nama','text*'],['kind','Jenis','select*', [['registry','Registry'],['tambahan','Tambahan']]],['sort','Urutan','number*'],['is_active','Aktif','check']], columns: [['Kode', r => r.code], ['Nama', r => r.name], ['Jenis', r => r.kind], ['Aktif', r => r.is_active ? 'Ya' : 'Tidak']] })];
+      await crud({ table: 'mo_divisions', title: 'Divisi layanan (19 registry + tambahan)', canDelete: false, defaults: { is_active: true, sort: 0 }, fields: [['code','Kode','text*'],['name','Nama','text*'],['kind','Jenis','select*', [['registry','Registry'],['tambahan','Tambahan']]],['sort','Urutan','number*'],['is_active','Aktif','check']], columns: [['Kode', r => r.code], ['Nama', r => r.name], ['Jenis', r => r.kind], ['Aktif', r => r.is_active ? 'Ya' : 'Tidak']] }),
+      await crud({ table: 'mo_authors', title: 'Penulis (Bookstore)', canDelete: false, fields: [['name','Nama penulis','text*'],['contact','Kontak (privat)']], columns: [['Nama', r => r.name], ['Kontak', r => r.contact || '']] }),
+      await crud({ table: 'mo_publishers', title: 'Penerbit (Bookstore)', canDelete: false, fields: [['name','Nama penerbit','text*'],['contact','Kontak (privat)']], columns: [['Nama', r => r.name], ['Kontak', r => r.contact || '']] })];
   },
   async engineering() {
     const [prods, masters, params] = await Promise.all([api.list('mo_products'), api.list('mo_masters'), api.list('mo_parameters')]);
@@ -151,7 +206,8 @@ const PAGES = {
   },
   async commercial() {
     const [prods, priv] = await Promise.all([api.list('mo_products'), api.list('mo_product_private', null, 'product_id.asc')]);
-    return [h('h1', {}, 'Commercial'), h('p', { class: 'dim' }, 'Privat. Pembayaran, transaksi, dan RUM tidak diaktifkan.'), table(['Produk','Harga jual','HPP','Margin'], prods.map(p => { const c = priv.find(x => x.product_id === p.id)?.hpp; return [h('a', { href: `#/produk/${p.id}/harga` }, p.name), money(p.sell_price), money(c), p.sell_price != null && c != null ? money(p.sell_price - c) : '—']; }))];
+    const queues = await serviceQueues();
+    return [h('h1', {}, 'Commercial'), h('p', { class: 'dim' }, 'Privat. Pembayaran, transaksi, dan RUM tidak diaktifkan.'), table(['Produk','Harga jual','HPP','Margin'], prods.map(p => { const c = priv.find(x => x.product_id === p.id)?.hpp; return [h('a', { href: `#/produk/${p.id}/harga` }, p.name), money(p.sell_price), money(c), p.sell_price != null && c != null ? money(p.sell_price - c) : '—']; })), ...queues];
   },
   async marketing() {
     const rows = await api.list('mo_sponsors', null, 'sort.asc');
@@ -174,9 +230,10 @@ const PAGES = {
   async administration() {
     const audit = await api.list('mo_audit', null, 'id.desc&limit=100');
     const backup = () => run(async () => { const out = { exported_at: new Date().toISOString() };
-      for (const [t, o] of [['mo_divisions'],['mo_categories'],['mo_suppliers'],['mo_products'],['mo_product_private','product_id.asc'],['mo_variants'],['mo_specs'],['mo_masters'],['mo_parameters'],['mo_media'],['mo_licenses'],['mo_sponsors'],['mo_audit']]) { const all = []; for (let off = 0; ; off += 1000) { const part = await api.list(t, null, `${o || 'id.asc'}&limit=1000&offset=${off}`); all.push(...part); if (part.length < 1000) break; } out[t] = all; }
+      for (const [t, o] of [['mo_divisions'],['mo_categories'],['mo_suppliers'],['mo_products'],['mo_product_private','product_id.asc'],['mo_variants'],['mo_specs'],['mo_masters'],['mo_parameters'],['mo_media'],['mo_licenses'],['mo_sponsors'],['mo_audit'],['mo_authors'],['mo_publishers'],['mo_books','product_id.asc'],['cs_members','user_id.asc'],['cs_profiles','user_id.asc'],['cs_activity'],['cs_configurations'],['cs_results','configuration_id.asc'],['cs_entitlements','configuration_id.asc'],['cs_items'],['cs_offers'],['cs_requests'],['cs_request_files']]) { const all = []; for (let off = 0; ; off += 1000) { const part = await api.list(t, null, `${o || 'id.asc'}&limit=1000&offset=${off}`); all.push(...part); if (part.length < 1000) break; } out[t] = all; }
       const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' })), download: 'nutairsa-owner-backup-' + out.exported_at.slice(0, 10) + '.json' }); document.body.append(a); a.click(); a.remove(); }, 'Backup data diunduh.');
-    return [h('h1', {}, 'Administration'), h('h2', {}, 'Backup'), h('p', { class: 'dim' }, 'Ekspor seluruh data Master Owner (JSON). Berisi data privat; simpan di tempat aman. File media dan master tidak ikut.'), h('button', { id: 'backup', onclick: backup }, 'Unduh backup'),
+    const members = await memberSection();
+    return [h('h1', {}, 'Administration'), ...members, h('h2', {}, 'Backup'), h('p', { class: 'dim' }, 'Ekspor seluruh data Master Owner (JSON). Berisi data privat; simpan di tempat aman. File media, master, dan lampiran konsumen tidak ikut. Riwayat konsultasi konsumen bersifat pribadi dan tidak diekspor.'), h('button', { id: 'backup', onclick: backup }, 'Unduh backup'),
       h('h2', {}, '100 aktivitas terakhir'), table(['Waktu','Tabel','Aksi','Baris'], audit.map(a => [new Date(a.at).toLocaleString('id-ID'), a.table_name, a.action, a.row_ref || '']))];
   }
 };

@@ -4,7 +4,11 @@ import json, os, re, secrets, shlex, subprocess, sys, urllib.parse as U
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 ROOT, PORT, USERS = sys.argv[1], int(sys.argv[2]), json.load(open(sys.argv[3]))
 PSQL = shlex.split(os.environ['PSQL'])
-ANON = 'anon-uji-lokal'; TOKENS = {}; FILES = {}; SIGNED = {}
+ANON = 'anon-uji-lokal'; TOKENS = {}; FILES = {}; SIGNED = {}; REFRESH = {}; MAIL = []
+def session(email):
+    t, rt = secrets.token_urlsafe(24), secrets.token_urlsafe(24); uid = USERS[email]['id']; TOKENS[t] = uid; REFRESH[rt] = email
+    return {'access_token': t, 'refresh_token': rt, 'expires_in': 3600, 'user': {'id': uid, 'email': email}}
+def by_id(uid): return next(e for e, u in USERS.items() if u['id'] == uid)
 IDENT = re.compile(r'^[a-z_][a-z0-9_]*$')
 def lit(s):
     t = '$q' + secrets.token_hex(6) + '$'; return t + s + t
@@ -30,6 +34,7 @@ class H(SimpleHTTPRequestHandler):
     def do_GET(s): s.route('GET')
     def do_POST(s): s.route('POST')
     def do_PATCH(s): s.route('PATCH')
+    def do_PUT(s): s.route('PUT')
     def do_DELETE(s): s.route('DELETE')
     def route(s, method):
         u = U.urlsplit(s.path); path = U.unquote(u.path); qs = U.parse_qsl(u.query)
@@ -53,13 +58,40 @@ class H(SimpleHTTPRequestHandler):
         if auth and auth != ANON and auth not in TOKENS: return s.out(401, {'message': 'token tidak sah'})
         uid = TOKENS.get(auth)
         if path == '/auth/v1/token':
-            d = json.loads(body); user = USERS.get(d.get('email'))
+            d = json.loads(body)
+            if dict(qs).get('grant_type') == 'refresh_token':
+                email = REFRESH.pop(d.get('refresh_token'), None)
+                return s.out(200, session(email)) if email else s.out(400, {'error_description': 'refresh token tidak sah'})
+            user = USERS.get(d.get('email'))
             if not user or user['password'] != d.get('password'): return s.out(400, {'error_description': 'Email atau kata sandi salah'})
-            t = secrets.token_urlsafe(24); TOKENS[t] = user['id']; return s.out(200, {'access_token': t, 'user': {'email': d['email']}})
-        if path == '/auth/v1/logout': TOKENS.pop(auth, None); return s.out(204, b'')
+            if user.get('unconfirmed'): return s.out(400, {'error_description': 'Email not confirmed'})
+            return s.out(200, session(d['email']))
+        if path == '/auth/v1/logout':
+            if dict(qs).get('scope') == 'global' and uid:
+                for k in [k for k, v in TOKENS.items() if v == uid]: TOKENS.pop(k)
+                for k in [k for k, v in REFRESH.items() if USERS[v]['id'] == uid]: REFRESH.pop(k)
+            TOKENS.pop(auth, None); return s.out(204, b'')
+        # Email tiruan: dicatat di memori, tidak dikirim. Dibaca uji lewat /auth/v1/_mail.
+        if path == '/auth/v1/_mail': return s.out(200, MAIL)
+        if path in ('/auth/v1/recover', '/auth/v1/resend'):
+            email = json.loads(body).get('email')
+            if email in USERS:
+                if path.endswith('recover'):
+                    d = session(email); MAIL.append({'to': email, 'link': dict(qs)['redirect_to'] + f"#access_token={d['access_token']}&refresh_token={d['refresh_token']}&expires_in=3600&type=recovery"})
+                else: MAIL.append({'to': email, 'code': USERS[email].get('code', '123456')})
+            return s.out(200, {})
+        if path == '/auth/v1/verify':
+            d = json.loads(body); user = USERS.get(d.get('email'))
+            if not user or user.get('code', '123456') != d.get('token'): return s.out(400, {'msg': 'Kode tidak sah atau kedaluwarsa'})
+            user.pop('unconfirmed', None); subprocess.run(PSQL + ['-qc', f"update auth.users set email_confirmed_at=now() where id={lit(user['id'])}"], check=True); return s.out(200, session(d['email']))
+        if path == '/auth/v1/user':
+            if not uid: return s.out(401, {'message': 'perlu masuk'})
+            email = by_id(uid)
+            if method == 'PUT': USERS[email]['password'] = json.loads(body)['password']
+            return s.out(200, {'id': uid, 'email': email})
         if path.startswith('/rest/v1/rpc/'):
             fn = ident(path.rsplit('/', 1)[1]); args = json.loads(body or b'{}')
-            a = ','.join(f"{ident(k)} => {lit(str(v).lower() if isinstance(v, bool) else str(v))}" for k, v in args.items())
+            a = ','.join(f"{ident(k)} => " + ('null' if v is None else lit(str(v).lower() if isinstance(v, bool) else json.dumps(v) if isinstance(v, (dict, list)) else str(v))) for k, v in args.items())
             return s.out(200, sql(f'select to_json(public.{fn}({a}))', uid) or 'null')
         if path.startswith('/rest/v1/'):
             t = 'public.' + ident(path.rsplit('/', 1)[1]); p = dict(qs)

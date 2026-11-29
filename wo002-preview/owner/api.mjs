@@ -35,6 +35,8 @@ export const insert = async (t, row) => one(await call(`/rest/v1/${t}`, { method
 export const update = async (t, filter, row) => one(await call(`/rest/v1/${t}?${q(filter).slice(1)}`, { method: 'PATCH', body: row, headers: rep }));
 export const upsert = async (t, row, conflict) => one(await call(`/rest/v1/${t}?on_conflict=${conflict}`, { method: 'POST', body: row, headers: { Prefer: 'resolution=merge-duplicates,return=representation' } }));
 export const remove = async (t, id) => one(await call(`/rest/v1/${t}?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE', headers: rep }));
+export const removeWhere = async (t, filter) => one(await call(`/rest/v1/${t}?${q(filter).slice(1)}`, { method: 'DELETE', headers: rep }));
+export const rpc = (fn, args = {}) => call('/rest/v1/rpc/' + fn, { method: 'POST', body: args });
 const enc = p => p.split('/').map(encodeURIComponent).join('/');
 export const upload = (bucket, path, file) => call(`/storage/v1/object/${bucket}/${enc(path)}`, { method: 'POST', body: file, raw: true, headers: { 'Content-Type': file.type || 'application/octet-stream' } });
 export const dropFile = (bucket, path) => call(`/storage/v1/object/${bucket}/${enc(path)}`, { method: 'DELETE' });
