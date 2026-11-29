@@ -14,14 +14,11 @@
 
 /* Aset suasana 05–11: hanya dekorasi, tidak menampilkan data cuaca nyata. */
 .gate-new{position:relative;isolation:isolate}
-.gate-new::before,.gate-new::after{content:"";position:absolute;z-index:-1;pointer-events:none;top:0;bottom:0;width:20%;background-repeat:no-repeat;background-size:contain}
-.gate-new::before{left:-3%;background-image:url('./asset-vegetation-left.webp');background-position:left top}
-.gate-new::after{right:-3%;background-image:url('./asset-vegetation-right.webp');background-position:right top}
 .world-hero{background-image:linear-gradient(90deg,#071832e8,#071832ad),url('./asset-clouds.svg'),var(--sky);background-position:center,center top,center;background-size:cover,100% auto,cover;background-repeat:no-repeat}
 .sponsors-frame{background-image:linear-gradient(#06152be8,#06152bf2),url('./asset-water.webp');background-position:center;background-size:cover}
 .legal-head{background:url('./asset-lotus.svg') no-repeat center bottom;background-size:42px;padding-bottom:30px}
 .owner-preview{background-image:linear-gradient(#07172bea,#07172bf2),url('./asset-interior-landscape.webp');background-position:center;background-size:cover}
-@media(max-width:800px){.gate-new::before,.gate-new::after{width:27%;opacity:.65}.world-hero{background-size:cover,auto 100%,cover}}
+@media(max-width:800px){.world-hero{background-size:cover,auto 100%,cover}}
 
 /* Gerbang: komposisi mengikuti Master Visual Reference. */
 body:has(.gate-new){background-image:linear-gradient(180deg,#03102424 0%,#03102444 45%,#03102475 100%),url('./temple-derived.png');background-position:center top;background-size:cover;background-attachment:fixed}
