@@ -136,6 +136,12 @@ try:
                 c.context.close(); PAGE.clear()
         assert not bad, bad[:30]
     check('AT-002/024 tanpa overflow & tombol keluar layar 320–1920, ID & EN', t_overflow)
+    def t_header():
+        for w in (360, 390, 700, 809, 899, 1024):
+            c = page(w, 800); c.goto(APP); expect(c.locator('#settings-open')).to_be_visible(); a = c.locator('.top .brand').bounding_box(); z = c.locator('#settings-open').bounding_box(); assert abs((a['y'] + a['height'] / 2) - (z['y'] + z['height'] / 2)) < 20, (w, a, z)
+            if c.locator('#light').is_visible(): y = c.locator('#light').bounding_box()['y']; assert abs(y - z['y']) < 12, (w, 'light', y, z['y'])
+            c.screenshot(path=f'{SHOTS}/header_{w}.png', clip={'x': 0, 'y': 0, 'width': w, 'height': 170}); c.context.close(); PAGE.clear()
+    check('kepala halaman rapi 360–1024', t_header)
     def t_images():
         c = page(); c.goto(APP); broken = set()
         for r in ROUTES:
