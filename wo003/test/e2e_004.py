@@ -98,7 +98,7 @@ try:
     def t_login():
         login(a, 'a@uji.test', 'salah-sandi'); see(a, '#login > .svc-status', 'salah')
         login(a, 'liar@uji.test'); see(a, '#login > .svc-status', 'belum terdaftar'); assert a.evaluate("sessionStorage.getItem('cs-session')") is None
-        login(a, 'baru@uji.test'); see(a, '#login > .svc-status', 'not confirmed')
+        login(a, 'baru@uji.test'); see(a, '#login > .svc-status', 'belum diverifikasi')
         login(a, 'a@uji.test'); expect(a.locator('.svc-chamber')).to_be_visible(); expect(a.locator('.top nav a[data-account]')).to_have_text('Ruang Pribadi')
     check('01 login akun uji; sandi salah, akun tak terdaftar, belum verifikasi ditolak', t_login)
     def t_verify():

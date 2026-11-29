@@ -3,7 +3,8 @@ import { pageRegistry } from '../registry.mjs';
 import * as api from './api.mjs';
 import { h, go, empty } from './ui.mjs';
 import { plazaDesk, storeDesk } from './shop.mjs';
-import { grid, productPage, bookstore } from './catalog.mjs';
+import { grid, productPage, mediaNode } from './catalog.mjs';
+import { aboutPage, bookstorePage, shopSections, interiorReview, gateSponsors, content } from '../ux/pages.mjs';
 import { accountPage, flash } from './account.mjs';
 import { chamberPage } from './chamber.mjs';
 const app = document.querySelector('#app');
@@ -22,16 +23,27 @@ async function show({ keepScroll } = {}) {
       const tab = path === '/permintaan' ? 'layanan' : m?.[1] || 'profil';
       replace(await chamberPage(tab, () => stale() ? null : show({ keepScroll: true })));
     } else if ((m = path.match(/^\/produk\/([a-z0-9-]+)$/))) { replace(h('p', {}, 'Memuat…')); replace(await productPage(m[1])); }
-    else if (path === '/bookstore') replace(await bookstore());
+    else if (path === '/bookstore') replace(await bookstorePage());
+    else if (path === '/module/13') replace(await aboutPage());
+    else if (path === '/tinjau-interior') replace(interiorReview());
+    else if (path === '/') await gateSponsors(app, stale);
     else if (path === '/plaza') {
       const items = await api.catalog().catch(() => []); if (stale()) return;
       app.querySelector('.plaza-center img')?.classList.add('svc-alive');
-      app.append(plazaDesk(items, pageRegistry));
+      const [profile] = api.current() ? await api.list('cs_profiles', 'user_id=eq.' + encodeURIComponent(api.current().uid)).catch(() => []) : [];
+      if (stale()) return;
+      app.append(plazaDesk(items, pageRegistry, profile || null));
     } else if ((m = path.match(/^\/module\/(\d{2})$/))) {
       const p = pageRegistry.find(x => x.id === Number(m[1])); if (p?.group !== 'Pertokoan & divisi') return;
       const items = (await api.catalog().catch(() => [])).filter(x => x.division === p.name); if (stale()) return;
       const host = app.querySelector('section'); if (!host) return;
-      if (items.length) { const note = host.querySelector('.notice'); if (note) note.textContent = 'Katalog pratinjau. Pembelian belum aktif.'; const g = await grid(items); if (stale()) return; host.append(g); }
+      const gallery = await Promise.all(items.flatMap(x => x.media.filter(m => m.kind !== 'document').map(m => mediaNode(m, x)))); const info = (await content())['layanan_' + p.id]; if (stale()) return;
+      const parts = shopSections(p, items, gallery, info);
+      const note = host.querySelector('.notice'); if (note) note.textContent = items.length ? 'Katalog pratinjau. Pembelian belum aktif.' : 'Coming Soon. Toko sedang disiapkan.';
+      if (items.length) { const g = await grid(items); if (stale()) return; parts.shelf.append(g); }
+      host.classList.add('shop'); host.classList.remove('form-wrap');
+      host.querySelector('h1').after(...[parts.window, parts.nav].filter(Boolean));
+      host.append(parts.shelf, parts.more);
       app.append(storeDesk(p.name, items));
     }
   } catch (e) { fail(e); }
@@ -40,5 +52,3 @@ addEventListener('hashchange', () => show());
 addEventListener('cs-session', nav);
 const link = await api.consumeEmailLink();
 if (link) { if (link.error) flash(link.error, true); dispatchEvent(new HashChangeEvent('hashchange')); } else show();
-// Lingkungan: bagian hari mengikuti jam setempat dan diperbarui bila halaman dibiarkan terbuka.
-setInterval(() => { const n = new Date().getHours(); document.documentElement.dataset.daypart = n >= 5 && n < 10 ? 'morning' : n >= 10 && n < 16 ? 'day' : n >= 16 && n < 19 ? 'evening' : 'night'; }, 300000);

@@ -174,6 +174,32 @@ async function memberSection() {
     form([['email','Email akun','email*']], 'Daftarkan konsumen', v => set(v.email, true), {}, 'form-member'),
     table(['Email','Nama','Verifikasi','Status','Aksi'], rows.map(m => [m.email, m.name || '—', m.confirmed ? 'Terverifikasi' : 'Belum', m.active ? 'Aktif' : 'Nonaktif', h('button', { onclick: () => run(() => set(m.email, !m.active), 'Status akun diperbarui.') }, m.active ? 'Nonaktifkan' : 'Aktifkan')]))];
 }
+// Pratinjau apa yang benar-benar tampil di Gerbang hari ini.
+function gatePreview(rows) {
+  const today = new Date().toLocaleDateString('sv-SE');
+  const live = rows.filter(r => r.status === 'published' && (!r.start_date || r.start_date <= today) && (!r.end_date || r.end_date >= today));
+  return h('div', { id: 'gate-preview' }, h('h3', {}, 'Yang tampil di Gerbang hari ini'), h('div', { class: 'cards' }, TIERS.map(t => { const list = live.filter(r => r.tier === t); return h('div', { class: 'card', 'data-tier': t }, h('span', {}, t), h('p', {}, list.length ? list.map(r => r.name).join(', ') : 'Coming Soon')); })));
+}
+async function move(rows, i, step) {
+  const j = i + step; if (j < 0 || j >= rows.length) return;
+  const order = rows.slice(); [order[i], order[j]] = [order[j], order[i]];
+  await run(async () => { for (const [k, r] of order.entries()) if (r.sort !== k + 1) await api.update('mo_sponsors', { id: r.id }, { sort: k + 1 }); }, 'Urutan diperbarui.');
+}
+const SHOP_NAMES = ['IBO Master System', 'Consultant', 'Contractor', 'Finance', 'Project Management', 'Administration', 'Inventory', 'Manufacturing', 'Architecture & Design', 'CAD Engineering', 'Civil Engineering', 'Mechanical & Electrical', 'MODULVA', 'Steel Fabrication', 'Workshop', 'Bridge & Infrastructure', 'Rental', 'Construction Material', "Outsiders' Market"];
+const CONTENT_KEYS = [['about_vision', 'Tentang: Visi perusahaan'], ['about_philosophy', 'Tentang: Uraian semboyan'], ...SHOP_NAMES.map((n, i) => ['layanan_' + (15 + i), 'Info layanan: ' + n])];
+async function siteContent() {
+  const head = [h('h2', { id: 'site-content' }, 'Konten halaman'), h('p', { class: 'dim' }, 'Teks publik pada halaman Tentang dan panel layanan toko. Hanya yang berstatus terbit yang tampil.')];
+  let rows;
+  try { rows = await api.list('mo_site_content', null, 'key.asc'); } catch { return [...head, empty('Penyimpanan konten belum dipasang pada server (menunggu persetujuan Founder).')]; }
+  const cur = rows.find(r => r.id === editing.mo_site_content), name = k => CONTENT_KEYS.find(x => x[0] === k)?.[1] || k;
+  return [...head, form([['key', 'Bagian', 'select*', CONTENT_KEYS], ['value', 'Teks', 'area*'], ['published', 'Terbitkan', 'check']], cur ? 'Simpan perubahan' : 'Simpan konten', async v => {
+    const old = cur || rows.find(r => r.key === v.key);
+    if (old) await api.update('mo_site_content', { id: old.id }, v); else await api.insert('mo_site_content', v);
+    delete editing.mo_site_content;
+  }, cur || {}, 'form-content'),
+    cur ? h('button', { onclick: () => { delete editing.mo_site_content; render(); } }, 'Batal ubah') : null,
+    table(['Bagian', 'Teks', 'Status', 'Aksi'], rows.map(r => [name(r.key), r.value.slice(0, 80), badge(r.published ? 'published' : 'draft'), h('span', {}, h('button', { onclick: () => { editing.mo_site_content = r.id; render(); } }, 'Ubah'), ' ', h('button', { class: 'danger', onclick: () => confirm('Hapus konten ini?') && run(() => api.remove('mo_site_content', r.id), 'Terhapus.') }, 'Hapus'))]))];
+}
 const PAGES = {
   async overview() {
     const [prods, spons] = await Promise.all([api.list('mo_products'), api.list('mo_sponsors')]);
@@ -213,14 +239,14 @@ const PAGES = {
     const rows = await api.list('mo_sponsors', null, 'sort.asc');
     const views = await Promise.all(rows.map(r => r.logo_path ? api.signed('mo-media', r.logo_path).then(u => h('img', { class: 'thumb', src: u, alt: 'Logo ' + r.name })).catch(() => '—') : '—'));
     const cur = rows.find(r => r.id === editing.mo_sponsors);
-    return [h('h1', {}, 'Marketing'), h('h2', {}, 'Sponsor & Kemitraan'), h('p', { class: 'dim' }, 'Penempatan sementara; keputusan submenu final menunggu Founder. Slot publik tetap Coming Soon sampai tampilan gerbang disambungkan atas persetujuan Founder.'),
+    return [h('h1', {}, 'Marketing'), h('h2', {}, 'Sponsor & Kemitraan'), h('p', { class: 'dim' }, 'Penempatan sementara; keputusan submenu final menunggu Founder. Sponsor berstatus Published dan masih dalam periode tampil di Gerbang; slot lain tetap Coming Soon. Publikasikan hanya sponsor yang disetujui.'),
       form([['name','Nama sponsor','text*'],['category','Kategori'],['tier','Tingkatan','select*', TIERS.map(t => [t, t])],['website','Website (https)','url'],['start_date','Mulai','date'],['end_date','Berakhir','date'],['sort','Urutan','number*'],['logo','Logo (PNG/JPG/WebP)','file','image/png,image/jpeg,image/webp']], cur ? 'Simpan perubahan' : 'Tambah sponsor', async ({ logo, ...v }) => {
         const save = extra => cur ? api.update('mo_sponsors', { id: cur.id }, { ...v, ...extra }) : api.insert('mo_sponsors', { ...v, ...extra });
         if (logo) { if (!/^image\/(png|jpeg|webp)$/.test(logo.type)) throw new Error('Logo harus PNG, JPG, atau WebP.'); await withUpload('mo-media', 'sponsor', logo, path => save({ logo_path: path })); } else await save({});
         delete editing.mo_sponsors; }, cur || { sort: 0 }, 'form-sponsor'),
       cur ? h('button', { onclick: () => { delete editing.mo_sponsors; render(); } }, 'Batal ubah') : null,
-      table(['Logo / Preview','Nama','Tingkatan','Periode','Status','Aksi'], rows.map((r, i) => [views[i], r.name, r.tier, `${r.start_date || '…'} s/d ${r.end_date || '…'}`, badge(r.status), h('span', {}, h('button', { onclick: () => { editing.mo_sponsors = r.id; render(); } }, 'Ubah'), ' ',
-        h('button', { onclick: () => (r.status === 'published' || confirm(`Publikasikan sponsor "${r.name}"?`)) && run(() => api.update('mo_sponsors', { id: r.id }, { status: r.status === 'published' ? 'inactive' : 'published' }), 'Status sponsor diperbarui.') }, r.status === 'published' ? 'Nonaktifkan' : 'Publikasikan'))]))];
+      gatePreview(rows), table(['Logo / Preview','Nama','Tingkatan','Periode','Status','Aksi'], rows.map((r, i) => [views[i], r.name, r.tier, `${r.start_date || '…'} s/d ${r.end_date || '…'}`, badge(r.status), h('span', {}, h('button', { onclick: () => { editing.mo_sponsors = r.id; render(); } }, 'Ubah'), ' ',
+        h('button', { onclick: () => (r.status === 'published' || confirm(`Publikasikan sponsor "${r.name}"?`)) && run(() => api.update('mo_sponsors', { id: r.id }, { status: r.status === 'published' ? 'inactive' : 'published' }), 'Status sponsor diperbarui.') }, r.status === 'published' ? 'Nonaktifkan' : 'Publikasikan'), ' ', h('button', { 'aria-label': 'Naikkan urutan ' + r.name, onclick: () => move(rows, i, -1) }, '↑'), ' ', h('button', { 'aria-label': 'Turunkan urutan ' + r.name, onclick: () => move(rows, i, 1) }, '↓'))])), ...await siteContent()];
   },
   async workshop() { return notBuilt('Workshop', 'Menunggu data dan alur kerja workshop yang disetujui.'); },
   async construction() { return notBuilt('Construction', 'Menunggu data dan alur kerja konstruksi yang disetujui.'); },
@@ -231,6 +257,7 @@ const PAGES = {
     const audit = await api.list('mo_audit', null, 'id.desc&limit=100');
     const backup = () => run(async () => { const out = { exported_at: new Date().toISOString() };
       for (const [t, o] of [['mo_divisions'],['mo_categories'],['mo_suppliers'],['mo_products'],['mo_product_private','product_id.asc'],['mo_variants'],['mo_specs'],['mo_masters'],['mo_parameters'],['mo_media'],['mo_licenses'],['mo_sponsors'],['mo_audit'],['mo_authors'],['mo_publishers'],['mo_books','product_id.asc'],['cs_members','user_id.asc'],['cs_profiles','user_id.asc'],['cs_activity'],['cs_configurations'],['cs_results','configuration_id.asc'],['cs_entitlements','configuration_id.asc'],['cs_items'],['cs_offers'],['cs_requests'],['cs_request_files']]) { const all = []; for (let off = 0; ; off += 1000) { const part = await api.list(t, null, `${o || 'id.asc'}&limit=1000&offset=${off}`); all.push(...part); if (part.length < 1000) break; } out[t] = all; }
+      try { out.mo_site_content = await api.list('mo_site_content', null, 'id.asc'); } catch {} // belum dipasang di server
       const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' })), download: 'nutairsa-owner-backup-' + out.exported_at.slice(0, 10) + '.json' }); document.body.append(a); a.click(); a.remove(); }, 'Backup data diunduh.');
     const members = await memberSection();
     return [h('h1', {}, 'Administration'), ...members, h('h2', {}, 'Backup'), h('p', { class: 'dim' }, 'Ekspor seluruh data Master Owner (JSON). Berisi data privat; simpan di tempat aman. File media, master, dan lampiran konsumen tidak ikut. Riwayat konsultasi konsumen bersifat pribadi dan tidak diekspor.'), h('button', { id: 'backup', onclick: backup }, 'Unduh backup'),

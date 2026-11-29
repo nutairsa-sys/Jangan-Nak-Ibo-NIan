@@ -2,6 +2,8 @@
 import * as api from './api.mjs';
 import { h, go, btn, money, when, empty, status, act, form } from './ui.mjs';
 import { locked } from './catalog.mjs';
+import { t } from '../ux/i18n.mjs';
+import * as prefs from '../ux/prefs.mjs';
 export const TABS = [['profil','Profil'],['konsultasi','Riwayat konsultasi'],['konfigurasi','Konfigurasi tersimpan'],['keranjang','Keranjang'],['wishlist','Wishlist'],['penawaran','Permintaan penawaran'],['layanan','Layanan khusus'],['pesanan','Pesanan'],['dokumen','Dokumen'],['lisensi','Lisensi'],['rum','Dompet RUM'],['purnajual','Layanan purnajual'],['aktivitas','Aktivitas'],['keamanan','Privasi & sesi']];
 const OFF = { pesanan: 'Pemesanan dan pembayaran belum diaktifkan.', lisensi: 'Penerbitan lisensi belum diaktifkan.', rum: 'Transaksi dan saldo RUM belum diaktifkan.', purnajual: 'Layanan purnajual belum diaktifkan.' };
 export const OFFER = { submitted: 'Submitted · Terkirim', under_review: 'Under Review · Ditinjau', counter_offer: 'Counter Offer · Harga balasan', accepted: 'Accepted · Diterima', rejected: 'Rejected · Ditolak', expired: 'Expired · Kedaluwarsa' };
@@ -18,7 +20,7 @@ function itemCard(i, redraw) {
   const offer = form([{ name: 'price', label: 'Harga usulan (opsional)', type: 'number' }, { name: 'message', label: 'Pesan', type: 'area', maxlength: 2000 }], 'Kirim permintaan penawaran', async v => { await api.rpc('cs_submit_offer', { p_item: i.id, ...(v.price != null ? { p_price: v.price } : {}), p_message: v.message }); }, { ok: 'Terkirim ke Master Owner.', id: 'offer-' + i.id });
   const save = btn('Simpan perubahan', () => run(save, () => api.update('cs_items', i.id, { qty: Number(qty.value), note: note.value })));
   const move = btn(i.list === 'keranjang' ? 'Pindah ke wishlist' : 'Pindah ke keranjang', () => run(move, () => api.update('cs_items', i.id, { list: i.list === 'keranjang' ? 'wishlist' : 'keranjang' })));
-  const del = btn('Hapus', () => confirm(`Hapus "${i.title}"?`) && run(del, () => api.remove('cs_items', i.id)));
+  const del = btn('Hapus', () => confirm(t(`Hapus "${i.title}"?`)) && run(del, () => api.remove('cs_items', i.id)));
   const el = box(h('strong', {}, i.title), h('p', {}, KIND[i.kind] + (snap.price !== undefined ? ' · ' + money(snap.price) : '')),
     snap.revision ? h('small', {}, `Versi data produk ${snap.revision}${snap.master_version ? ' · master ' + snap.master_version : ''}`) : null,
     snap.choices ? h('ul', {}, snap.choices.map(c => h('li', {}, `${c.label}: ${c.value} ${c.unit}`))) : null,
@@ -42,7 +44,7 @@ function requestCard(r, files, redraw) {
   const el = box(h('strong', {}, `Permintaan #${r.id} · ${REQUEST[r.status]}`), h('p', { class: 'svc-text' }, r.need), r.scope ? h('p', { class: 'svc-text' }, 'Lingkup: ' + r.scope) : null,
     h('p', {}, `Anggaran: ${r.budget == null ? 'tidak diisi' : money(r.budget)} · Dikirim ${when(r.created_at)}`), r.handler ? h('p', {}, 'Penanggung jawab (ditetapkan pengelola): ' + r.handler) : h('p', {}, 'Menunggu antrean pengelola.'),
     r.quote_price != null && ['penawaran', 'disetujui', 'dikerjakan', 'selesai'].includes(r.status) ? h('div', { class: 'notice' }, h('b', {}, 'Penawaran: ' + money(r.quote_price)), h('p', { class: 'svc-text' }, r.quote_scope), r.approved_at ? h('small', {}, 'Anda setujui ' + when(r.approved_at)) : h('small', {}, 'Pekerjaan baru dimulai setelah Anda menyetujui lingkup dan biaya.')) : null,
-    r.status === 'penawaran' ? h('div', { class: 'svc-chips' }, [['Setujui lingkup & biaya', true], ['Tolak', false]].map(([t, yes]) => act2(t, async () => { if (!confirm(`${t}: ${money(r.quote_price)}?`)) throw new Error('Dibatalkan.'); await api.rpc('cs_approve_request', { p_id: r.id, p_accept: yes, p_price: r.quote_price, p_scope: r.quote_scope }); }, '', redraw))) : null,
+    r.status === 'penawaran' ? h('div', { class: 'svc-chips' }, [['Setujui lingkup & biaya', true], ['Tolak', false]].map(([label, yes]) => act2(label, async () => { if (!confirm(`${t(label)}: ${money(r.quote_price)}?`)) throw new Error('Dibatalkan.'); await api.rpc('cs_approve_request', { p_id: r.id, p_accept: yes, p_price: r.quote_price, p_scope: r.quote_scope }); }, '', redraw))) : null,
     files.length ? h('ul', {}, files.map(f => h('li', {}, f.file_name))) : null,
     h('details', {}, h('summary', {}, 'Lampirkan dokumen'), upload));
   el.dataset.request = r.id; return el;
@@ -50,9 +52,9 @@ function requestCard(r, files, redraw) {
 const PAGES = {
   async profil() {
     const [p] = await api.list('cs_profiles', 'user_id=eq.' + encodeURIComponent(api.current().uid));
-    return [form([{ name: 'full_name', label: 'Nama lengkap', value: p?.full_name, maxlength: 120 }, { name: 'salutation', label: 'Sapaan', type: 'select', options: [['Tuan', 'Tuan'], ['Nona', 'Nona']], value: p?.salutation }, { name: 'phone', label: 'Telepon', value: p?.phone, maxlength: 40 }, { name: 'city', label: 'Kota / wilayah', value: p?.city, maxlength: 80 }, { name: 'language', label: 'Bahasa pilihan', type: 'select', options: [['id', 'Indonesia'], ['en', 'English (tampilan belum diterjemahkan)']], value: p?.language || 'id', required: true },
+    return [form([{ name: 'full_name', label: 'Nama lengkap', value: p?.full_name, maxlength: 120 }, { name: 'salutation', label: 'Sapaan', type: 'select', options: [['Tuan', 'Tuan'], ['Nona', 'Nona']], value: p?.salutation }, { name: 'phone', label: 'Telepon', value: p?.phone, maxlength: 40 }, { name: 'city', label: 'Kota / wilayah', value: p?.city, maxlength: 80 }, { name: 'language', label: 'Bahasa pilihan', type: 'select', options: [['id', 'Indonesia'], ['en', 'English']], value: p?.language || 'id', required: true },
       { name: 'allow_contact', label: 'Pengelola boleh menghubungi saya', type: 'check', value: p?.allow_contact }, { name: 'save_history', label: 'Simpan riwayat konsultasi saya', type: 'check', value: p?.save_history }], 'Simpan profil',
-      v => api.upsert('cs_profiles', { user_id: api.current().uid, ...v, salutation: v.salutation || null }, 'user_id'), { id: 'profile' }),
+      async v => { await api.upsert('cs_profiles', { user_id: api.current().uid, ...v, salutation: v.salutation || null }, 'user_id'); prefs.set('lang', v.language); }, { id: 'profile' }),
       h('p', { class: 'dim' }, 'Email akun: ' + api.current().email)];
   },
   async konsultasi(redraw) {
@@ -62,7 +64,7 @@ const PAGES = {
   async konfigurasi(redraw) {
     const rows = await api.rpc('cs_my_configurations');
     return [cards(rows.map(c => { const el = box(h('strong', {}, c.name), h('p', {}, `${c.product} · master ${c.master_version} · ${when(c.created_at)}`), c.stale ? h('p', { class: 'notice' }, 'Data produk berubah sejak konfigurasi disimpan.') : null, h('ul', {}, c.choices.map(x => h('li', {}, `${x.label}: ${x.value} ${x.unit}`))),
-      h('div', { class: 'svc-chips' }, c.stale ? null : act2('Ke keranjang', () => api.rpc('cs_add_item', { p_kind: 'konfigurasi', p_configuration: c.id }), 'Masuk keranjang.', async () => {}), act2('Hapus', async () => { if (!confirm('Hapus konfigurasi ini beserta item keranjangnya?')) throw new Error('Dibatalkan.'); await api.remove('cs_configurations', c.id); }, '', redraw))); el.dataset.config = c.id; return el; }), 'Belum ada konfigurasi tersimpan.'), rows.length ? locked() : null];
+      h('div', { class: 'svc-chips' }, c.stale ? null : act2('Ke keranjang', () => api.rpc('cs_add_item', { p_kind: 'konfigurasi', p_configuration: c.id }), 'Masuk keranjang.', async () => {}), act2('Hapus', async () => { if (!confirm(t('Hapus konfigurasi ini beserta item keranjangnya?'))) throw new Error('Dibatalkan.'); await api.remove('cs_configurations', c.id); }, '', redraw))); el.dataset.config = c.id; return el; }), 'Belum ada konfigurasi tersimpan.'), rows.length ? locked() : null];
   },
   async keranjang(redraw) { return itemsPage('keranjang', redraw); },
   async wishlist(redraw) { return itemsPage('wishlist', redraw); },

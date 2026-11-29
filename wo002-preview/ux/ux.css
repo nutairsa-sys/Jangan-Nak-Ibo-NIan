@@ -1,0 +1,52 @@
+/* WO-005: suasana, pengaturan, Tim, perpustakaan, toko. Warna & huruf mengikuti desain yang disetujui. */
+.reduce-motion *,.reduce-motion *::before,.reduce-motion *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+.top{flex-wrap:wrap}.top{position:relative;z-index:6}#env-status{position:relative;z-index:6}.dim{color:#b9c1d4;font:.8rem/1.5 system-ui}
+#env-status{display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:center;margin:8px auto 0;padding:6px 14px;width:fit-content;max-width:calc(100% - 24px);border:1px solid #93702e;border-radius:18px;background:#031024e6;color:#ffe6ac;font:.76rem/1.5 system-ui}
+.env-host{isolation:isolate}.world-hero.env-host,.plaza-stage.env-host{position:relative}.shop-window{position:relative}
+.env-layer{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.gate-new>.env-layer{position:fixed}
+.plaza-stage>.env-layer{clip-path:ellipse(43% 27% at 50% 0)}
+.shop-window>.env-layer{z-index:1;inset:0 0 auto 0;aspect-ratio:16/9;clip-path:inset(20% 32.5% 41.1% 32.5%)}
+.env-layer>div{position:absolute;inset:0;opacity:0}
+/* bagian hari */
+[data-daypart=morning] .env-tint{opacity:1;background:linear-gradient(#ffb38a55,#ffd89a22 55%,transparent)}
+[data-daypart=day] .env-tint{opacity:1;background:linear-gradient(#8fd2ff3a,#bfe6ff14 55%,transparent)}
+[data-daypart=evening] .env-tint{opacity:1;background:linear-gradient(#ff7a3d59,#a2418a33 55%,transparent)}
+[data-daypart=night] .env-tint{opacity:1;background:linear-gradient(#02081c40,transparent 70%)}
+[data-daypart=night] .plaza-stage .env-tint{background:radial-gradient(1.5px 1.5px at 20% 8%,#fff 40%,transparent),radial-gradient(1.5px 1.5px at 38% 15%,#fff 40%,transparent),radial-gradient(1.5px 1.5px at 66% 5%,#fff 40%,transparent),radial-gradient(1.5px 1.5px at 78% 17%,#fff 40%,transparent),linear-gradient(#020a26e0,#020a2699 30%,transparent)}
+[data-daypart=evening] .plaza-stage .env-tint{background:linear-gradient(#e8642fb3,#8b357d73 30%,transparent)}
+/* gerbang: lukisan malam yang disetujui tetap; hanya cahayanya yang mengikuti waktu */
+[data-daypart=morning] .gate-new>.env-layer .env-tint{background:linear-gradient(#ffc09a8c,#ffe0ab4d 55%,transparent 85%);mix-blend-mode:screen}
+[data-daypart=day] .gate-new>.env-layer .env-tint{background:linear-gradient(#7fc6ff99,#cdeeff59 55%,transparent 85%);mix-blend-mode:screen}
+/* cuaca: hanya bila diketahui atau dipilih sebagai pratinjau */
+[data-weather=cloudy] .env-clouds,[data-weather=overcast] .env-clouds,[data-weather=rain] .env-clouds,[data-weather=lightning] .env-clouds{opacity:1;inset:0 -900px 0 0;background:radial-gradient(ellipse 190px 54px at 18% 12%,#e8eefb70,transparent 70%),radial-gradient(ellipse 260px 70px at 55% 6%,#e8eefb66,transparent 70%),radial-gradient(ellipse 150px 46px at 82% 20%,#e8eefb60,transparent 70%);background-size:900px 100%;animation:env-drift 90s linear infinite}
+[data-weather=clear] .env-clouds{opacity:1;background:radial-gradient(circle at 82% 12%,#fff6c299,#ffd76a33 6%,transparent 14%)}
+[data-daypart=night][data-weather=clear] .env-clouds{background:radial-gradient(circle at 82% 12%,#f4f7ffcc,#b8c8ff33 3%,transparent 9%)}
+[data-weather=overcast] .env-tint,[data-weather=rain] .env-tint,[data-weather=lightning] .env-tint{background:linear-gradient(#45546bb3,#26324a66 55%,#1b24381f)}
+[data-weather=rain] .env-rain,[data-weather=lightning] .env-rain{opacity:.5;background:repeating-linear-gradient(104deg,transparent 0 17px,#cfe6ff80 17px 18px,transparent 18px 41px);-webkit-mask:repeating-linear-gradient(#000 0 38px,transparent 38px 62px);mask:repeating-linear-gradient(#000 0 38px,transparent 38px 62px);animation:env-rain .6s linear infinite}
+[data-weather=fog] .env-fog{opacity:1;background:linear-gradient(#dfe7f05c,#dfe7f033 45%,#dfe7f040);animation:env-fog 12s ease-in-out infinite}
+/* satu kilat lembut tiap 14 detik; aman untuk mata */
+[data-weather=lightning] .env-flash{background:#e8f0ff;animation:env-flash 14s linear infinite}
+@keyframes env-drift{from{transform:translateX(-900px)}to{transform:none}}
+@keyframes env-rain{to{-webkit-mask-position:0 62px;mask-position:0 62px}}
+@keyframes env-fog{50%{opacity:.7}}
+@keyframes env-flash{0%,92%,95%,100%{opacity:0}93%{opacity:.28}}
+.lightweight .env-layer{display:none}
+.reduce-motion .env-flash{display:none}
+/* kursor tongkat sihir */
+@media(hover:hover) and (pointer:fine){.wand,.wand body{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M7 7 28 28' stroke='%23051028' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M7 7 28 28' stroke='%23e8b735' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M7 0 9 5 14 7 9 9 7 14 5 9 0 7 5 5Z' fill='%23fff1c4' stroke='%23a16b12'/%3E%3C/svg%3E") 7 7,auto}}
+dialog#settings{width:min(440px,calc(100vw - 24px));max-height:calc(100vh - 32px);overflow:auto;color:var(--ivory)}dialog#settings::backdrop{background:#000a}
+dialog#settings select{width:100%;padding:11px;color:#fff;border:1px solid #857044;border-radius:8px;background:#031024;font:inherit}dialog#settings input[type=range]{padding:0;accent-color:var(--gold)}dialog#settings .button{width:100%;margin-top:8px}dialog#settings h2{margin-top:0;color:var(--gold)}
+/* Tentang & Tim */
+.about{max-width:1100px;margin:auto}.about h1,.about .eyebrow,.about-motto{text-align:center}.about h1{font-size:3rem;color:var(--gold);margin:.1em}.about-motto{font-size:1.4rem;font-style:italic}.about h2,.library h2{color:var(--gold);font-size:1.25rem}.about p{font:.95rem/1.7 system-ui}.about .about-motto{font:italic 1.4rem Georgia}
+.people{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:14px}@media(min-width:801px){.people{grid-template-columns:repeat(3,minmax(0,1fr))}.people.founder{grid-template-columns:minmax(0,300px)}}.people.founder{grid-template-columns:minmax(0,300px);justify-content:center}
+.person{margin:0;border:1px solid #8b6b2d;border-radius:10px;overflow:hidden;background:#071830;text-align:center}.person img{display:block;width:100%;height:auto}.person figcaption{padding:12px}.person strong{display:block;color:var(--gold);font-size:1.25rem}.person-role{display:block;font:700 .75rem system-ui;text-transform:uppercase;letter-spacing:.08em}.person p{margin:8px 0;font:.85rem/1.5 system-ui}.person small{display:inline-block;border:1px solid #93702e;border-radius:12px;padding:3px 10px;font:.72rem system-ui;color:#ffe6ac}
+.about-irsa{display:flex;gap:18px;align-items:center}.about-irsa img{width:110px;height:auto}
+/* Perpustakaan */
+.library>input{max-width:520px}.library .cards{margin-top:16px}#book-shelf{margin-top:14px}.library #book-publish{margin-top:14px}.svc-chip[aria-pressed=true]{background:#bd8c25;color:#06142a}
+/* Toko */
+section.shop{max-width:1100px;margin:auto}section.shop>h1{text-align:center;color:var(--gold)}.shop-nav{justify-content:center}.shop-sections{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}.shop-sections h2,#shop-shelf h2{font-size:1.15rem;color:var(--gold);margin-top:0}.shop-sections p{font:.9rem/1.5 system-ui}#shop-shelf{margin-top:18px}
+.shop-window{margin:10px 0;padding:0;overflow:hidden}.shop-window img{display:block;width:100%;aspect-ratio:16/9;background:var(--sky) center/cover}.shop-window figcaption{padding:8px;text-align:center;font:.82rem system-ui;color:#ffe6ac}.interior-review{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.sponsor-entry{display:block;margin-top:8px;text-decoration:none}.tier-ring .sponsor-entry span,.support-row .sponsor-entry span{display:block;color:#fff1c4;margin-top:4px}.sponsor-logo{display:block;margin:auto;max-width:min(100%,220px);max-height:110px;object-fit:contain}.support-row .sponsor-logo{max-height:34px}
+@media(max-width:600px){.top #light{display:none}.top #settings-open{padding:8px 10px}}
+@media(max-width:800px){.shop-sections{grid-template-columns:1fr}.plaza-stage>.env-layer{clip-path:ellipse(75% 24% at 50% 0)}.about-irsa{flex-direction:column;text-align:center}}

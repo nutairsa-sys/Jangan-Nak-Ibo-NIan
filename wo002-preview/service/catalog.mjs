@@ -6,7 +6,7 @@ const CARTKIND = { 'IBO Master System': 'digital', Rental: 'sewa' };
 export const kindOf = p => p.book ? 'buku' : CARTKIND[p.division] || 'fisik';
 const test = p => (p.is_test ? '[UJI] ' : '') + p.name;
 const orderable = p => p.availability === 'tersedia' || p.availability === 'pre_order';
-async function mediaNode(m, p) {
+export async function mediaNode(m, p) {
   const label = h('figcaption', {}, h('b', {}, NATURE[m.nature] || 'Jenis media belum ditandai'), m.caption ? ' · ' + m.caption : '');
   let node;
   try {
@@ -71,9 +71,4 @@ export async function productPage(slug) {
     row('Biaya tambahan', p.extra_costs), row('Kelebihan', p.benefits), row('Kekurangan', p.drawbacks), row('Batas penggunaan', p.limitations), row('Ketentuan penggunaan', p.usage_terms),
     h('div', { class: 'svc-chips' }, orderable(p) ? add('keranjang', 'Tambah ke keranjang') : null, add('wishlist', 'Simpan ke wishlist'), go('#/permintaan', 'Kebutuhan khusus')), out,
     params ? [h('h2', {}, 'Konfigurasi'), configurator(p, params), locked()] : null);
-}
-export async function bookstore() {
-  const books = (await api.catalog().catch(() => [])).filter(p => p.book);
-  return h('section', { class: 'panel' }, h('h1', {}, 'NUTAIRSA Bookstore'),
-    books.length ? [h('p', { class: 'notice' }, 'Katalog pratinjau. Transaksi buku belum aktif.'), await grid(books)] : h('p', {}, 'Coming Soon · Buku dan layanan penerbit sedang disiapkan.'), go('#/plaza', 'Kembali ke Main Plaza'));
 }

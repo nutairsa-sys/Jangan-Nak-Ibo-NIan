@@ -9,13 +9,17 @@ try { session = JSON.parse(sessionStorage.getItem(STORE)); } catch {}
 const keep = s => { session = s; try { s ? sessionStorage.setItem(STORE, JSON.stringify(s)) : sessionStorage.removeItem(STORE); } catch {} dispatchEvent(new Event('cs-session')); };
 export const current = () => session;
 const toSession = d => ({ token: d.access_token, refresh: d.refresh_token || '', uid: d.user?.id || '', email: d.user?.email || '', until: Date.now() + (d.expires_in || 3600) * 1000 });
+// Pesan server autentikasi yang umum diubah ke bahasa utama; versi English tersedia lewat kamus antarmuka.
+const AUTH = [[/invalid login credentials/i, 'Email atau kata sandi salah.'], [/email not confirmed/i, 'Email belum diverifikasi.'], [/token has expired|otp.*(expired|invalid)/i, 'Kode tidak sah atau sudah kedaluwarsa.'],
+  [/should be different/i, 'Kata sandi baru harus berbeda dari yang lama.'], [/password should be/i, 'Kata sandi belum memenuhi syarat server.']];
+const explain = (status, message) => status === 429 && !/^Terlalu/.test(message) ? 'Terlalu banyak percobaan. Tunggu beberapa saat lalu coba lagi.' : AUTH.find(([r]) => r.test(message))?.[1] || message;
 async function raw(path, { method = 'GET', body, headers = {}, file, token } = {}) {
   const h = { apikey: key, ...headers };
   if (token) h.Authorization = 'Bearer ' + token;
   if (file) body = file; else if (body !== undefined) { h['Content-Type'] = 'application/json'; body = JSON.stringify(body); }
   const res = await fetch(base + path, { method, headers: h, body });
   const text = await res.text(); let data = null; try { data = text ? JSON.parse(text) : null; } catch { data = text; }
-  if (!res.ok) { const e = new Error(res.status === 404 && /\/rpc\/cs_|\/cs_/.test(path) ? 'Layanan konsumen belum dipasang pada server.' : data?.message || data?.error_description || data?.msg || data?.error || 'HTTP ' + res.status); e.status = res.status; throw e; }
+  if (!res.ok) { const e = new Error(res.status === 404 && /\/rpc\/cs_|\/cs_/.test(path) ? 'Layanan konsumen belum dipasang pada server.' : explain(res.status, String(data?.message || data?.error_description || data?.msg || data?.error || 'HTTP ' + res.status))); e.status = res.status; throw e; }
   return data;
 }
 async function fresh() {
@@ -30,6 +34,7 @@ async function call(path, opt = {}) {
   catch (e) { if (e.status === 401 && session) { keep(null); e.message = 'Sesi berakhir. Silakan masuk lagi.'; } throw e; }
 }
 export const rpc = (fn, args = {}) => call('/rest/v1/rpc/' + fn, { method: 'POST', body: args });
+export const rpcPublic = (fn, args = {}) => raw('/rest/v1/rpc/' + fn, { method: 'POST', body: args });
 // ── Akun ──
 export async function login(email, password) {
   keep(null);

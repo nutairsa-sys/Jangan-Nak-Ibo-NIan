@@ -7,7 +7,7 @@ export function h(tag, attrs = {}, ...kids) {
   return el;
 }
 export const money = n => n === null || n === undefined || n === '' ? 'Harga belum ditetapkan' : 'Rp' + Number(n).toLocaleString('id-ID');
-export const when = s => new Date(s).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+export const when = s => new Date(s).toLocaleString(document.documentElement.lang === 'en' ? 'en-GB' : 'id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 export const MISSING = 'Belum tersedia pada data resmi.';
 export const btn = (text, onclick, cls = 'button secondary') => h('button', { type: 'button', class: cls, onclick }, text);
 export const go = (href, text, cls = 'button secondary') => h('a', { href, class: cls }, text);
