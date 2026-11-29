@@ -67,7 +67,7 @@ export function paint() {
   let chip = document.querySelector('#env-status');
   const wanted = !!document.querySelector(HOSTS);
   if (!wanted) { chip?.remove(); return; }
-  if (!chip) { chip = document.createElement('p'); chip.id = 'env-status'; chip.setAttribute('role', 'status'); main.before(chip); }
+  if (!chip) { chip = document.createElement('p'); chip.id = 'env-status'; chip.setAttribute('role', 'status'); (document.querySelector('.top') || document.body).append(chip); }
   const t = statusText(now), html = [t.part, t.time, t.sky];
   if (chip.dataset.v !== html.join('|')) { chip.dataset.v = html.join('|'); chip.replaceChildren(...html.map(x => { const s = document.createElement('span'); s.textContent = x; return s; })); }
 }

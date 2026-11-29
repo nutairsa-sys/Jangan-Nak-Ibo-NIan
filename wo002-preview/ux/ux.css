@@ -1,7 +1,11 @@
 /* WO-005: suasana, pengaturan, Tim, perpustakaan, toko. Warna & huruf mengikuti desain yang disetujui. */
 .reduce-motion *,.reduce-motion *::before,.reduce-motion *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
-.top{flex-wrap:wrap}.top{position:relative;z-index:6}#env-status{position:relative;z-index:6}.dim{color:#b9c1d4;font:.8rem/1.5 system-ui}
-#env-status{display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:center;margin:8px auto 0;padding:6px 14px;width:fit-content;max-width:calc(100% - 24px);border:1px solid #93702e;border-radius:18px;background:#031024e6;color:#ffe6ac;font:.76rem/1.5 system-ui}
+.top{flex-wrap:wrap}.top{position:relative;z-index:6}.dim{color:#b9c1d4;font:.8rem/1.5 system-ui}
+/* Label waktu/cuaca menempel di garis bawah kepala halaman: komposisi halaman yang sudah disetujui tidak bergeser. */
+#env-status{position:absolute;top:100%;right:12px;transform:translateY(-30%);display:flex;gap:0 10px;margin:0;padding:1px 10px;max-width:calc(100% - 24px);border:1px solid #93702e;border-radius:14px;background:#031024;color:#ffe6ac;font:.7rem/1.4 system-ui;white-space:nowrap}
+@media(max-width:900px){#env-status{right:6px;padding:0 7px;gap:0 6px;font-size:.69rem;line-height:1.35}[data-weather=none] #env-status span:nth-child(3){display:none}:root:not([data-weather=none]) #env-status span:nth-child(1){display:none}}
+@media(max-width:420px){:root:not([data-weather=none]) #env-status span:nth-child(2){display:none}}
+@media(max-width:340px){#env-status{font-size:.62rem}}
 .env-host{isolation:isolate}.world-hero.env-host,.plaza-stage.env-host{position:relative}.shop-window{position:relative}
 .env-layer{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
 .gate-new>.env-layer{position:fixed}
