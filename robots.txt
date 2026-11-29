@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /wo002-preview/
+Disallow: /wo003/
+
+Sitemap: https://nutairsa.my.id/sitemap.xml
