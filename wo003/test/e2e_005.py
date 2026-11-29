@@ -119,6 +119,18 @@ try:
         c = page(); c.goto(APP); expect(c.locator('.tier-ring')).to_contain_text('SPONSOR UJI DIAMOND'); expect(c.locator('.tier-ring')).to_contain_text('SPONSOR UJI GOLD'); assert 'RAHASIA' not in c.content(); c.screenshot(path=SHOTS + '/gate_sponsor_uji.png', full_page=True); db("delete from mo_sponsors")
         c.reload(); c.wait_for_timeout(700); assert 'SPONSOR UJI' not in c.content(); expect(c.locator('.tier-ring')).to_contain_text('Coming Soon')
     check('AT slot sponsor: hanya yang diterbitkan; kosong Coming Soon', t_sponsor)
+    def t_owner_order():
+        db("delete from mo_sponsors"); db("insert into mo_sponsors(name,tier,status,sort) values ('URUT UJI SATU','Gold Sponsor','published',1),('URUT UJI DUA','Gold Sponsor','published',2)")
+        o = page(); o.goto(OW); o.locator('[name=email]').fill('owner@uji.test'); o.locator('[name=password]').fill(users['owner@uji.test']['password']); o.get_by_role('button', name='Masuk').click(); expect(o.locator('nav a')).to_have_count(12)
+        o.evaluate('location.hash="#/marketing"'); expect(o.locator('#gate-preview')).to_be_visible(); o.get_by_role('button', name='Turunkan urutan URUT UJI SATU').click(); o.wait_for_timeout(1200)
+        assert db("select string_agg(name,',' order by sort) from mo_sponsors") == 'URUT UJI DUA,URUT UJI SATU'
+        t = o.locator('#gate-preview').inner_text(); assert t.index('URUT UJI DUA') < t.index('URUT UJI SATU'), t
+        fm = o.locator('#form-content'); fm.locator('select').select_option('about_vision'); fm.locator('textarea').fill('VISI UJI TERBIT'); fm.locator('input[type=checkbox]').check(); fm.locator('button[type=submit]').click(); o.wait_for_timeout(900)
+        c = page(); c.goto(APP + '#/module/13'); expect(c.locator('.about')).to_contain_text('VISI UJI TERBIT'); db("delete from mo_sponsors")
+        o.evaluate('location.hash="#/administration"'); expect(o.locator('#backup')).to_be_visible()
+        with o.expect_download() as d: o.locator('#backup').click()
+        assert 'mo_site_content' in open(d.value.path()).read()
+    check('AT urutan sponsor, pratinjau gerbang, teks visi dari Owner, backup memuat konten', t_owner_order)
     def t_overflow():
         bad = []
         for lang in ('id', 'en'):
